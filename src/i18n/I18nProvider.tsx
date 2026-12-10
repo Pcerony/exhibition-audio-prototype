@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { jaJP, zhCN, type MessageKey } from './messages';
 import { visitorLocales, visitorMessages, type VisitorLocale, type VisitorMessageKey } from './visitorMessages';
 
@@ -8,19 +8,26 @@ type I18nContextValue = { locale: Locale; setLocale: (locale: Locale) => void; t
 const LANGUAGE_KEY = 'exhibition-audio-language-v2';
 const I18nContext = createContext<I18nContextValue | null>(null);
 
-function storedLocale(): Locale {
+function storedLocale(key: string): Locale {
   try {
-    const saved = localStorage.getItem(LANGUAGE_KEY);
+    const saved = localStorage.getItem(key);
     if (visitorLocales.includes(saved as Locale)) return saved as Locale;
   } catch { /* Language selection still works without storage. */ }
   return 'ja-JP';
 }
 
-export function I18nProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocale] = useState<Locale>(storedLocale);
+export function I18nProvider({ children, preferenceKey }: { children: ReactNode; preferenceKey?: string }) {
+  const [locale, updateLocale] = useState(() => storedLocale(preferenceKey ?? LANGUAGE_KEY));
   useEffect(() => {
+    if (preferenceKey) return;
     try { localStorage.setItem(LANGUAGE_KEY, locale); } catch { /* Optional preference. */ }
-  }, [locale]);
+  }, [locale, preferenceKey]);
+  const setLocale = useCallback((nextLocale: Locale) => {
+    updateLocale(nextLocale);
+    if (preferenceKey) {
+      try { localStorage.setItem(preferenceKey, nextLocale); } catch { /* Optional preference. */ }
+    }
+  }, [preferenceKey]);
   const value = useMemo<I18nContextValue>(() => {
     const dictionary = { ...(locale === 'zh-CN' ? zhCN : jaJP), ...visitorMessages[locale] };
     return {
@@ -31,7 +38,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
         dictionary[key],
       ),
     };
-  }, [locale]);
+  }, [locale, setLocale]);
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 

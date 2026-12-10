@@ -8,6 +8,7 @@ import { LocatePage } from './LocatePage';
 
 const token = 'a'.repeat(48);
 const guideKey = 'locate-guide-seen-v1';
+const languageKey = 'locate-language-v1';
 const detailHash = `#/locate/${token}`;
 const createdAt = '2026-12-10T00:00:00Z';
 const placement = { mapVersion: MAP_PIECE_VERSION, pieceCode: 'B4', x: 600, y: 970 };
@@ -54,6 +55,7 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   localStorage.setItem('exhibition-audio-language-v2', 'zh-CN');
+  localStorage.setItem(languageKey, 'zh-CN');
   localStorage.setItem(guideKey, '1');
 });
 
@@ -68,6 +70,40 @@ afterEach(() => {
 function press(key: string) {
   fireEvent.click(screen.getByRole('button', { name: key }));
 }
+
+it.each(['zh-CN', 'en-US'])('defaults to Japanese on both routes with browser language %s', async browserLanguage => {
+  vi.spyOn(navigator, 'language', 'get').mockReturnValue(browserLanguage);
+  vi.spyOn(navigator, 'languages', 'get').mockReturnValue([browserLanguage]);
+  localStorage.removeItem(languageKey);
+  localStorage.removeItem(guideKey);
+  const { open } = setup(null);
+  const list = open('#/locate');
+  expect(screen.getByRole('dialog', { name: '使い方' })).toBeInTheDocument();
+  press('はじめる');
+  const keypad = await screen.findByRole('group', { name: '数字キーパッド' });
+  expect(within(keypad).getAllByRole('button')).toHaveLength(12);
+  list.unmount();
+
+  open(detailHash);
+  expect(await screen.findByRole('heading', { name: 'タグが見つかりません' })).toBeInTheDocument();
+  expect(screen.queryByRole('group', { name: '数字キーパッド' })).not.toBeInTheDocument();
+  expect(localStorage.getItem(languageKey)).toBeNull();
+});
+
+it('remembers a language explicitly selected on Locate without changing the global preference', async () => {
+  localStorage.removeItem(languageKey);
+  const { open } = setup(null);
+  const list = open('#/locate');
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: 'en-US' } });
+  expect(screen.getByRole('heading', { name: 'Tag locations' })).toBeInTheDocument();
+  list.unmount();
+
+  open(detailHash);
+  expect(await screen.findByRole('heading', { name: 'Tag not found' })).toBeInTheDocument();
+  press('How to use');
+  expect(screen.getByRole('dialog', { name: 'How to use' })).toBeInTheDocument();
+  expect(localStorage.getItem('exhibition-audio-language-v2')).toBe('zh-CN');
+});
 
 it('opens the guide on the first list visit and remembers dismissal', async () => {
   localStorage.removeItem(guideKey);

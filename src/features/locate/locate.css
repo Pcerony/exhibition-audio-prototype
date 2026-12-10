@@ -59,6 +59,15 @@
   justify-self: center;
   min-width: 0;
 }
+.locate-list-page {
+  --locate-key-height: 56px;
+  --locate-key-gap: 8px;
+  --locate-keypad-padding: 8px;
+  --locate-safe-bottom: env(safe-area-inset-bottom, 0px);
+  min-height: 100dvh;
+  align-content: start;
+  padding-bottom: calc(4 * var(--locate-key-height) + 3 * var(--locate-key-gap) + 2 * var(--locate-keypad-padding) + var(--locate-safe-bottom) + 12px);
+}
 .locate-display {
   display: grid;
   place-items: center;
@@ -69,8 +78,12 @@
   font-variant-numeric: tabular-nums;
 }
 .locate-display.is-empty { color: #69776f; }
-.locate-candidates { min-width: 0; }
-.locate-candidates:empty { display: none; }
+.locate-candidates {
+  min-width: 0;
+  height: 72px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
 .locate-candidate-grid {
   list-style: none;
   display: grid;
@@ -84,19 +97,33 @@
   gap: 8px;
   padding-inline: 14px;
   width: 100%;
-  height: 100%;
-  min-height: 64px;
+  height: 72px;
   background: #fff;
 }
 .locate-page a.locate-candidate:hover { background: #e9f1ec; }
+.locate-page a.locate-candidate:focus-visible { outline-offset: -4px; }
 .locate-candidate-code { font-size: 28px; font-variant-numeric: tabular-nums; }
 .locate-candidate-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .locate-candidate-date { color: #53645d; font-size: 12px; font-variant-numeric: tabular-nums; }
 .locate-candidate-meta .locate-badge { font-size: 12px; padding: 2px 5px; }
 .locate-page .locate-status { padding: 12px 0; color: #53645d; text-align: center; }
-.locate-keypad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.locate-keypad {
+  position: fixed;
+  z-index: 1;
+  inset-inline: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  width: min(100%, 420px);
+  margin-inline: auto;
+  padding: var(--locate-keypad-padding);
+  padding-bottom: calc(var(--locate-keypad-padding) + var(--locate-safe-bottom));
+  background: #f7f7f4;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: var(--locate-key-height);
+  gap: var(--locate-key-gap);
+}
 .locate-keypad .locate-key {
-  min-height: 56px;
   background: #fff;
   font-size: 26px;
   font-weight: 600;

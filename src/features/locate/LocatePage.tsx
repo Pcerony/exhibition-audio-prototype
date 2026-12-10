@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { ArrowLeft, CircleHelp, Delete, ExternalLink, Headphones, Languages } from 'lucide-react';
 import { memoryLocationUrl } from '../../domain/location';
 import { mapPinRecommendation } from '../../domain/mapPinRecommendation';
-import { operatorLocale, useI18n } from '../../i18n/I18nProvider';
+import { I18nProvider, operatorLocale, useI18n } from '../../i18n/I18nProvider';
 import type { TagRepository, VisitorRepository } from '../../storage/repository';
 import type { SoundMapEntry, SoundMapRepository } from '../../storage/soundMapRepository';
 import { createLocalPublicPlacementRepository, createSupabasePublicPlacementRepository, type PublicPlacementRepository, type PublicTagLookup } from '../../storage/publicPlacementRepository';
@@ -28,7 +28,11 @@ export default function ConfiguredLocatePage({ token, visitor, soundMap, localTa
   return <LocatePage token={token} repository={repository} />;
 }
 
-export function LocatePage({ repository, token }: PageProps) {
+export function LocatePage(props: PageProps) {
+  return <I18nProvider preferenceKey="locate-language-v1"><LocateContent {...props} /></I18nProvider>;
+}
+
+function LocateContent({ repository, token }: PageProps) {
   const { locale, setLocale } = useI18n();
   const language = locale === 'en' ? 'en-US' : operatorLocale(locale);
   const m = locateMessages[language];
@@ -63,7 +67,7 @@ export function LocatePage({ repository, token }: PageProps) {
     setGuideOpen(false);
   }
 
-  return <main className="locate-page" lang={language}>
+  return <main className={token ? 'locate-page' : 'locate-page locate-list-page'} lang={language}>
     <div className="locate-content" inert={guideOpen} aria-hidden={guideOpen || undefined}>
       <header className="locate-top">
         {token ? <a href="#/locate"><ArrowLeft size={18} aria-hidden="true" />{m.back}</a> : <h1>{m.title}</h1>}
