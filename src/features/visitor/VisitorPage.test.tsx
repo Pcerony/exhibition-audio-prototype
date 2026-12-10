@@ -146,16 +146,47 @@ describe('visitor page', () => {
       duration: 12,
       categoryCode: 'B',
     });
+    const tag = (await repository.getTag('visitor-token'))!;
+    vi.spyOn(repository, 'getTag').mockResolvedValue({
+      ...tag, serialNumber: '026', recording: { ...tag.recording!, createdAt: '2026-10-16T15:00:00Z' },
+    });
 
     render(<I18nProvider><VisitorPage repository={repository} token="visitor-token" /></I18nProvider>);
 
-    expect(await screen.findByRole('heading', { name: '小林留下的福冈回忆' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: '小林在2026年10月17日分享的旅行回忆' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /开始录音/ })).not.toBeInTheDocument();
     expect(await screen.findByRole('button', { name: '播放录音' })).toBeInTheDocument();
-    const tag = await repository.getTag('visitor-token');
-    expect(tag?.serialNumber).toMatch(/^\d{3,}$/);
-    expect(tag?.categoryCode).toBe('B');
-    expect(screen.getByTestId('visitor-tag-number')).toHaveTextContent(`展签 ${tag?.serialNumber}`);
+    const badge = screen.getByTestId('visitor-tag-number');
+    expect(badge.textContent).toBe('B026');
+    expect(badge).toHaveAttribute('title', '旅行 B026');
+    expect(document.querySelector('.recorded-view .step-kicker')).toHaveTextContent(/^福冈回忆$/);
+  });
+
+  it.each([
+    ['zh-CN', '2026-10-16T15:00:00Z', 'A', '来自2026年10月17日的一段关于美食的回忆'],
+    ['en', '2026-10-16T15:00:00Z', 'A', 'A memory about Food from October 17, 2026'],
+    ['ja-JP', '2026-10-16T15:00:00Z', 'A', '2026年10月17日の食べものの思い出'],
+    ['ko', '2026-10-16T15:00:00Z', 'A', '2026년 10월 17일의 음식 이야기'],
+    ['zh-TW', '2026-10-16T15:00:00Z', 'A', '來自2026年10月17日的一段關於美食的回憶'],
+    ['zh-CN', undefined, null, '来自2026年10月17日的一段福冈回忆'],
+    ['zh-CN', 'invalid', 'C', '一段关于相遇的回忆'],
+    ['zh-CN', 'invalid', null, '一段福冈回忆'],
+    ['zh-CN', undefined, 'D', '来自2026年10月17日的一段福冈回忆'],
+    ['zh-CN', 'invalid', 'D', '一段福冈回忆'],
+    ['zh-CN', undefined, 'D', '小林在2026年10月17日分享的福冈回忆', '小林'],
+    ['zh-CN', 'invalid', null, '小林分享的福冈回忆', '小林'],
+  ] as const)('formats recorded titles: %s / %s / %s / %s', async (locale, createdAt, categoryCode, title, nickname: string = '') => {
+    localStorage.setItem('exhibition-audio-language-v2', locale);
+    await repository.claim('visitor-token', { id: 'dated-audio', blob: new Blob(['audio']), nickname, duration: 1 });
+    const tag = (await repository.getTag('visitor-token'))!;
+    vi.spyOn(repository, 'getTag').mockResolvedValue({
+      ...tag, categoryCode, serialNumber: '026', createdAt: '2026-10-16T15:00:00Z',
+      recording: { ...tag.recording!, createdAt: createdAt! },
+    });
+    render(<I18nProvider><VisitorPage repository={repository} token="visitor-token" /></I18nProvider>);
+    expect(await screen.findByRole('heading', { name: title })).toBeVisible();
+    expect(screen.getByTestId('visitor-tag-number').textContent).toBe(`${categoryCode ?? ''}026`);
+    if (categoryCode === 'D') expect(screen.getByTestId('visitor-tag-number')).toHaveAttribute('title', '其他 D026');
   });
 
   it('shows an unavailable state for an unknown token', async () => {
@@ -186,10 +217,10 @@ describe('visitor page', () => {
       : new Promise(() => {}));
     const view = render(<I18nProvider><VisitorPage repository={repository} token="visitor-token" /></I18nProvider>);
 
-    expect(await screen.findByRole('heading', { name: '旧标签留下的福冈回忆' })).toBeInTheDocument();
+    const heading = await screen.findByRole('heading', { name: /旧标签在.+分享的福冈回忆/ });
     view.rerender(<I18nProvider><VisitorPage repository={repository} token="next-token" /></I18nProvider>);
 
-    expect(screen.queryByRole('heading', { name: '旧标签留下的福冈回忆' })).not.toBeInTheDocument();
+    expect(heading).not.toBeInTheDocument();
     expect(screen.getByText(/正在打开 WakuWaku Map/)).toBeInTheDocument();
   });
 
@@ -337,7 +368,7 @@ describe('visitor page', () => {
     expect(screen.queryByRole('region', { name: '福冈市地图' })).not.toBeInTheDocument();
   });
 
-  it('shows the placement page after saving, with the updated tag number and selected map', async () => {
+  it.each(['claimed', 'already_claimed'] as const)('shows the submission result with thanks when %s', async (status) => {
     vi.stubGlobal('MediaRecorder', class {
       state = 'inactive'; mimeType = 'audio/webm';
       ondataavailable?: (event: { data: Blob }) => void;
@@ -349,6 +380,13 @@ describe('visitor page', () => {
       getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [{ stop: vi.fn() }] }),
     } });
     const getPlayback = vi.spyOn(repository, 'getVisitorPlaybackUrl');
+    if (status === 'already_claimed') {
+      const claim = repository.claim.bind(repository);
+      vi.spyOn(repository, 'claim').mockImplementationOnce(async (token, input) => {
+        await claim(token, input);
+        return claim(token, input);
+      });
+    }
     render(<I18nProvider><VisitorPage repository={repository} token="visitor-token" /></I18nProvider>);
 
     expect(await screen.findByTestId('visitor-tag-number')).toHaveTextContent('展签 01');
@@ -358,10 +396,16 @@ describe('visitor page', () => {
     fireEvent.click(await screen.findByRole('button', { name: '完成录音' }));
     fireEvent.click(screen.getByRole('button', { name: '发送这段声音' }));
 
+    if (status === 'already_claimed') {
+      expect(await screen.findByText('福冈回忆 · 谢谢你的分享', { selector: '.recorded-view .step-kicker' })).toBeVisible();
+      return;
+    }
     expect(await screen.findByRole('heading', { name: '你的声音，已留在福冈。' })).toBeVisible();
     const tag = await repository.getTag('visitor-token');
     expect(tag?.serialNumber).toBeTruthy();
-    expect(screen.getByTestId('visitor-tag-number')).toHaveTextContent(tag!.serialNumber!);
+    expect(screen.getByTestId('visitor-tag-number').textContent).toBe(`A${tag!.serialNumber}`);
+    expect(screen.getByTestId('visitor-tag-number')).toHaveAttribute('title', `美食 A${tag!.serialNumber}`);
+    expect(document.querySelector('.placement-view .step-kicker')).toHaveTextContent(/^福冈回忆 · 谢谢你的分享$/);
     expect(screen.getByText('如果现场有实体地图，也可以把卡片放在地图上。')).toBeVisible();
     expect(screen.getByRole('region', { name: '福冈市地图' })).toBeVisible();
     expect(screen.getByRole('link', { name: '在地图中打开' })).toHaveAttribute('href', expect.stringContaining('google.com/maps'));

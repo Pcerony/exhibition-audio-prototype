@@ -13,7 +13,7 @@ import { MemoryLocationMap } from './MemoryLocationMap';
 import { VisitorAudioPlayer } from './VisitorAudioPlayer';
 import { PolicyLinks } from './PolicyPage';
 import type { MessageKey } from '../../i18n/messages';
-import { isMemoryCategoryCode, type MemoryCategoryCode } from '../../domain/classification';
+import { displayTagCode, isMemoryCategoryCode, type MemoryCategoryCode } from '../../domain/classification';
 import { defaultTranslationLanguage, translationLanguages, type TranslationLanguage } from '../../domain/translation';
 import type { SoundMapRepository } from '../../storage/soundMapRepository';
 import { soundMapMessages } from './sound-map/soundMapMessages';
@@ -172,8 +172,6 @@ export function VisitorPage({ repository, token, soundMapRepository }: Props) {
   }
 
 
-  const tagNumber = tag ? tag.serialNumber ?? tag.label : '';
-  const header = <header className="outdoor-header"><LanguageSwitch visitor /><div className="outdoor-brand"><img src={`${import.meta.env.BASE_URL}sodeslab-logo.png`} alt="SoDesLab" width="150" height="48" />{tag && stage === 'intro' && <span className="visitor-tag-number" data-testid="visitor-tag-number">{t('visitor.tag', { label: tagNumber })}</span>}</div></header>;
   const footer = <footer className="outdoor-flow-footer"><LanguageSwitch visitor /><div className="outdoor-brand"><img src={`${import.meta.env.BASE_URL}sodeslab-logo.png`} alt="SoDesLab" width="150" height="48" /></div></footer>;
   const loading = loadedToken !== token || tag === undefined;
   const step = stage === 'intro' ? 1 : stage === 'theme' ? 2 : stage === 'map' ? 3 : recorder.state === 'ready' ? 5 : 4;
@@ -182,9 +180,28 @@ export function VisitorPage({ repository, token, soundMapRepository }: Props) {
     { code: 'A', label: t('flow.food'), Icon: Utensils },
     { code: 'B', label: t('flow.travel'), Icon: Compass },
     { code: 'C', label: t('flow.encounter'), Icon: HeartHandshake },
-    { code: 'D', label: t('flow.other'), Icon: Sparkles },
+    { code: 'D', label: t('flow.otherOption'), Icon: Sparkles },
   ] as const;
   const selectedCategory = categories.find(category => category.code === theme);
+  const topic = tag?.categoryCode === 'D' ? t('flow.other') : categories.find(category => category.code === tag?.categoryCode)?.label;
+  const tagNumber = tag ? displayTagCode(tag.categoryCode, tag.serialNumber, tag.label) : '';
+  const tagNumberTitle = topic ? `${topic} ${tagNumber}` : undefined;
+  const header = <header className="outdoor-header"><LanguageSwitch visitor /><div className="outdoor-brand"><img src={`${import.meta.env.BASE_URL}sodeslab-logo.png`} alt="SoDesLab" width="150" height="48" />{tag && stage === 'intro' && <span className="visitor-tag-number" data-testid="visitor-tag-number" title={tagNumberTitle}>{tagNumber}</span>}</div></header>;
+  const recordedTitle = () => {
+    const dateValue = new Date(tag?.recording?.createdAt ?? tag?.createdAt ?? '');
+    const date = Number.isNaN(dateValue.getTime()) ? '' : new Intl.DateTimeFormat(locale, {
+      timeZone: 'Asia/Tokyo', dateStyle: 'long',
+    }).format(dateValue);
+    const name = tag?.recording?.nickname.trim();
+    if (!topic || tag?.categoryCode === 'D') {
+      if (name) return date ? t('visitor.recordedFukuokaNamedDated', { name, date }) : t('visitor.recordedFukuokaNamed', { name });
+      return date ? t('visitor.recordedFukuokaDated', { date }) : t('visitor.recordedFukuoka');
+    }
+    if (name) return date ? t('visitor.recordedNamedDated', { name, date, topic }) : t('visitor.recordedNamed', { name, topic });
+    return date ? t('visitor.recordedAnonymousDated', { date, topic }) : t('visitor.recordedAnonymous', { topic });
+  };
+  const memoryKicker = t('flow.memory');
+  const thanksKicker = `${memoryKicker} · ${t('flow.thanks')}`;
   useEffect(() => {
     if (loading) return;
     if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
@@ -208,11 +225,11 @@ export function VisitorPage({ repository, token, soundMapRepository }: Props) {
   };
   return <><main ref={shellRef} hidden={exploring} className={`visitor-shell outdoor-shell ${stage !== 'intro' ? 'flow-layout' : ''}`}>
     {stage === 'intro' && header}
-    {stage !== 'intro' && tag && <span className="visitor-tag-number visitor-tag-number-corner" data-testid="visitor-tag-number">{t('visitor.tag', { label: tagNumber })}</span>}
+    {stage !== 'intro' && tag && <span className="visitor-tag-number visitor-tag-number-corner" data-testid="visitor-tag-number" title={tagNumberTitle}>{tagNumber}</span>}
     {loading ? <section className="outdoor-loading" role="status"><span className="loading-ring" aria-hidden="true" /><p>{t('app.loading')}</p></section>
       : !tag || tag.status === 'disabled' ? <section className="outdoor-step"><h1>{!tag && !loadFailed ? t('visitor.notFoundTitle') : t('visitor.unavailable')}</h1><p>{!tag && !loadFailed ? t('visitor.notFoundBody') : t('visitor.submitFailure')}</p>{loadFailed && <button className="primary-action" onClick={() => { void retryLoading().catch(() => {}); }}>{t('flow.retry')}</button>}</section>
       : tag.recording && justSubmitted ? <section className="outdoor-step placement-view">
-        <p className="step-kicker">{t('flow.thanks')}</p>
+        <p className="step-kicker">{thanksKicker}</p>
         <h1>{mapCopy.saved}</h1>
         <p className="placement-help">{mapCopy.savedHelp}</p>
         {soundMapRepository && <button className="primary-action sound-map-entry" onClick={() => setExploring(true)}><MapPinned size={24}/>{mapCopy.after}<ArrowRight size={22}/></button>}
@@ -223,8 +240,8 @@ export function VisitorPage({ repository, token, soundMapRepository }: Props) {
         {message && <p role="status" className="visitor-message"><Check size={22}/>{t(message)}</p>}
         <p className="optional-physical-placement">{mapCopy.physical}</p>
       </section> : tag.recording ? <section className="outdoor-step recorded-view">
-        <p className="step-kicker">{message ? t('flow.thanks') : t('flow.memory')}</p>
-        <h1>{tag.recording.nickname ? t('visitor.recordedTitle', { name: tag.recording.nickname }) : t('visitor.recordedAnonymous')}</h1>
+        <p className="step-kicker">{message ? thanksKicker : memoryKicker}</p>
+        <h1>{recordedTitle()}</h1>
         <div className="outdoor-wave" aria-hidden="true">{Array.from({length:25}, (_,i) => <i key={i} style={{height: `${20+(i*37)%80}%`}} />)}</div>
         {playbackFailed ? <button className="secondary-action" onClick={() => setPlaybackRevision(v => v+1)}><RotateCcw />{t('visitor.retryPlayback')}</button> : audioUrl ? <VisitorAudioPlayer src={audioUrl} purpose="recording" onPlaybackError={() => setPlaybackFailed(true)} /> : <p role="status">{t('visitor.loadingAudio')}</p>}
         {tag.recording.location && <a className="secondary-action" href={memoryLocationUrl(tag.recording.location)!} target="_blank" rel="noreferrer">{t('location.view')}<ArrowRight size={22}/></a>}

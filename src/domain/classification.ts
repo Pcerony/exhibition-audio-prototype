@@ -10,6 +10,11 @@ export function isMemoryCategoryCode(value: unknown): value is MemoryCategoryCod
   return typeof value === 'string' && MEMORY_CATEGORIES.some(category => category.code === value);
 }
 
+export function displayTagCode(categoryCode: unknown, serialNumber: string | null | undefined, label: string): string {
+  if (!serialNumber) return label;
+  return isMemoryCategoryCode(categoryCode) && /^\d+$/.test(serialNumber) ? categoryCode + serialNumber : serialNumber;
+}
+
 export function memoryBatchDate(createdAt: string): string {
   const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(createdAt));
   const value = (type: string) => parts.find(part => part.type === type)!.value;

@@ -33,7 +33,7 @@ describe('language preference', () => {
     for (const key of Object.keys(visitorMessages.en) as (keyof typeof visitorMessages.en)[]) {
       const text = visitorMessages[locale][key];
       expect(text, key).toBeTruthy();
-      expect(text.match(/\{\{\w+\}\}/g) ?? [], key).toEqual(visitorMessages.en[key].match(/\{\{\w+\}\}/g) ?? []);
+      expect(text.match(/\{\{\w+\}\}/g)?.sort() ?? [], key).toEqual(visitorMessages.en[key].match(/\{\{\w+\}\}/g)?.sort() ?? []);
     }
   });
 

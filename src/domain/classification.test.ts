@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { formatMemorySerial, memoryBatchDate } from './classification';
+import { displayTagCode, formatMemorySerial, memoryBatchDate } from './classification';
 
 describe('recording identity display', () => {
+  it.each([
+    ['A', '026', 'Inventory 1', 'A026'],
+    ['D', '1000', 'Inventory 1', 'D1000'],
+    [null, '026', 'Inventory 1', '026'],
+    ['E', '026', 'Inventory 1', '026'],
+    ['A', 'A026', 'Inventory 1', 'A026'],
+    ['A', '026-1', 'Inventory 1', '026-1'],
+    [null, null, 'Inventory 1', 'Inventory 1'],
+  ])('displays %s / %s / %s as %s', (category, serial, label, expected) => {
+    expect(displayTagCode(category, serial, label)).toBe(expected);
+  });
   it('uses the submission date in Japan, including the UTC midnight boundary', () => {
     expect(memoryBatchDate('2026-10-16T15:00:00Z')).toBe('2026-10-17');
     expect(memoryBatchDate('2026-10-16T14:59:59Z')).toBe('2026-10-16');
