@@ -2,7 +2,7 @@
   box-sizing: border-box;
   width: min(100%, 880px);
   margin-inline: auto;
-  padding: 16px clamp(12px, 4%, 32px) 36px;
+  padding: 12px clamp(12px, 4%, 32px) 24px;
   display: grid;
   gap: 16px;
   color: #222a28;
@@ -11,6 +11,7 @@
 .locate-page h1, .locate-page h2, .locate-page p { margin: 0; }
 .locate-page h1 { font-size: 24px; line-height: 1.25; }
 .locate-page h2 { font-size: 16px; }
+.locate-content { display: contents; }
 .locate-top, .locate-tools {
   display: flex;
   flex-wrap: wrap;
@@ -18,6 +19,7 @@
   gap: 8px;
 }
 .locate-top { justify-content: space-between; border-bottom: 1px solid #d3dbd7; padding-bottom: 8px; }
+.locate-top-actions { display: flex; align-items: center; gap: 4px; margin-inline-start: auto; }
 .locate-page button, .locate-page a, .locate-language {
   box-sizing: border-box;
   min-width: 44px;
@@ -38,6 +40,7 @@
   text-decoration: none;
 }
 .locate-page button:hover, .locate-page a:hover { background: #e9f1ec; }
+.locate-page .locate-help { width: 44px; height: 44px; padding: 0; border-color: transparent; }
 .locate-page :focus-visible { outline: 3px solid #166a54; outline-offset: 2px; }
 .locate-page :where(button, a, label) svg { flex-shrink: 0; }
 .locate-language { display: inline-flex; align-items: center; gap: 4px; }
@@ -59,46 +62,41 @@
 .locate-display {
   display: grid;
   place-items: center;
-  height: 76px;
+  height: 64px;
   border-bottom: 2px solid #aebcb5;
   font-size: 42px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
 .locate-display.is-empty { color: #69776f; }
-.locate-candidates {
-  height: 168px;
-  min-width: 0;
-  overflow-y: auto;
-  padding: 5px;
-}
+.locate-candidates { min-width: 0; }
+.locate-candidates:empty { display: none; }
 .locate-candidate-grid {
   list-style: none;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   padding: 0;
   margin: 0;
 }
 .locate-page a.locate-candidate {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
+  justify-content: space-between;
+  gap: 8px;
+  padding-inline: 14px;
   width: 100%;
   height: 100%;
   min-height: 64px;
   background: #fff;
 }
 .locate-page a.locate-candidate:hover { background: #e9f1ec; }
-.locate-candidate-code { font-size: 20px; font-variant-numeric: tabular-nums; }
+.locate-candidate-code { font-size: 28px; font-variant-numeric: tabular-nums; }
 .locate-candidate-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .locate-candidate-date { color: #53645d; font-size: 12px; font-variant-numeric: tabular-nums; }
 .locate-candidate-meta .locate-badge { font-size: 12px; padding: 2px 5px; }
 .locate-page .locate-status { padding: 12px 0; color: #53645d; text-align: center; }
 .locate-keypad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .locate-keypad .locate-key {
-  min-height: 62px;
+  min-height: 56px;
   background: #fff;
   font-size: 26px;
   font-weight: 600;
@@ -126,4 +124,31 @@
 .locate-point { fill: var(--point); stroke: white; stroke-width: 2; vector-effect: non-scaling-stroke; }
 .locate-board .locate-coordinate { margin-top: 4px; font-variant-numeric: tabular-nums; }
 .locate-page .memory-location-map-frame { margin: 8px 0; }
+.locate-guide-backdrop {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(24 36 30 / 45%);
+}
+.locate-guide {
+  box-sizing: border-box;
+  width: min(100%, 420px);
+  max-height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+  border-radius: 8px;
+  background: #fff;
+}
+.locate-guide-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.locate-guide-header h2 { font-size: 20px; }
+.locate-guide-header button { border-color: transparent; }
+.locate-guide ol { display: grid; gap: 12px; margin: 12px 0 20px; padding-inline-start: 24px; }
+.locate-guide li { padding-inline-start: 4px; }
+.locate-guide li svg { margin-inline-end: 8px; color: #166a54; vertical-align: middle; }
+.locate-page .locate-guide-start { width: 100%; background: #166a54; border-color: #166a54; color: #fff; }
+.locate-page .locate-guide-start:hover { background: #105440; }
 @media (max-width: 570px) { .locate-board-grid { grid-template-columns: minmax(0, 1fr); } }

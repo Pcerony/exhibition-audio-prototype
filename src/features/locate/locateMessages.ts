@@ -1,6 +1,13 @@
 export const locateMessages = {
   'ja-JP': {
     title: 'タグの位置',
+    guideTitle: '使い方', guideClose: '閉じる', guideStart: 'はじめる',
+    guideSteps: [
+      'タグにスマホをタッチ',
+      '開いたページ右上の番号を確認',
+      'ここに番号を入力',
+      '表示されたカードをタップして位置を確認',
+    ],
     back: 'タグ一覧', visitor: '来場者ページ',
     numberInput: 'タグ番号', matches: '候補のタグ', keypad: '数字キーパッド',
     clear: 'クリア', backspace: '1文字消す', noResults: '該当するタグはありません',
@@ -11,6 +18,13 @@ export const locateMessages = {
   },
   'zh-CN': {
     title: '展签位置',
+    guideTitle: '使用指南', guideClose: '关闭', guideStart: '开始使用',
+    guideSteps: [
+      '用手机触碰 Tag',
+      '在打开页面右上角找到 Tag 编号',
+      '在本页输入编号',
+      '点击出现的卡片查看安装位置',
+    ],
     back: '展签列表', visitor: '访客页查看',
     numberInput: '展签尾号', matches: '匹配展签', keypad: '数字键盘',
     clear: '清空', backspace: '退格', noResults: '没有匹配的展签',
@@ -21,6 +35,13 @@ export const locateMessages = {
   },
   'en-US': {
     title: 'Tag locations',
+    guideTitle: 'How to use', guideClose: 'Close', guideStart: 'Start',
+    guideSteps: [
+      'Tap the tag with your phone',
+      'Find the tag number at the top right of the page that opens',
+      'Enter the number here',
+      'Tap the card to see where it goes',
+    ],
     back: 'Tag list', visitor: 'Visitor page',
     numberInput: 'Tag number', matches: 'Matching tags', keypad: 'Numeric keypad',
     clear: 'Clear', backspace: 'Backspace', noResults: 'No matching tags',

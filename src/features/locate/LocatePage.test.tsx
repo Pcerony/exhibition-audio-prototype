@@ -7,6 +7,7 @@ import type { SoundMapEntry } from '../../storage/soundMapRepository';
 import { LocatePage } from './LocatePage';
 
 const token = 'a'.repeat(48);
+const guideKey = 'locate-guide-seen-v1';
 const detailHash = `#/locate/${token}`;
 const createdAt = '2026-12-10T00:00:00Z';
 const placement = { mapVersion: MAP_PIECE_VERSION, pieceCode: 'B4', x: 600, y: 970 };
@@ -53,6 +54,7 @@ beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
   localStorage.setItem('exhibition-audio-language-v2', 'zh-CN');
+  localStorage.setItem(guideKey, '1');
 });
 
 afterEach(() => {
@@ -66,6 +68,57 @@ afterEach(() => {
 function press(key: string) {
   fireEvent.click(screen.getByRole('button', { name: key }));
 }
+
+it('opens the guide on the first list visit and remembers dismissal', async () => {
+  localStorage.removeItem(guideKey);
+  const { open } = setup();
+  const first = open('#/locate');
+  const dialog = screen.getByRole('dialog', { name: '使用指南' });
+  expect(dialog).toHaveAttribute('aria-modal', 'true');
+  expect(within(dialog).getAllByRole('listitem')).toHaveLength(4);
+  expect(within(dialog).getByRole('button', { name: '开始使用' })).toHaveFocus();
+  press('开始使用');
+  expect(screen.getByRole('button', { name: '使用指南' })).toHaveFocus();
+  expect(localStorage.getItem(guideKey)).toBe('1');
+  first.unmount();
+  open('#/locate');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  await screen.findByRole('group', { name: '数字键盘' });
+});
+
+it.each(['#/locate', detailHash])('reopens from %s and closes on Escape', async hash => {
+  const { open } = setup(null);
+  open(hash);
+  const trigger = screen.getByRole('button', { name: '使用指南' });
+  fireEvent.click(trigger);
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(trigger).toHaveFocus();
+  if (hash === detailHash) await screen.findByRole('heading', { name: '未找到展签' });
+});
+
+it('dismisses safely when guide storage is blocked and does not auto-open again on remount', async () => {
+  localStorage.removeItem(guideKey);
+  const getItem = Storage.prototype.getItem;
+  const setItem = Storage.prototype.setItem;
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (this: Storage, key) {
+    if (key === guideKey) throw new Error('Storage blocked');
+    return getItem.call(this, key);
+  });
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key, value) {
+    if (key === guideKey) throw new Error('Storage blocked');
+    setItem.call(this, key, value);
+  });
+  const { open } = setup();
+  const first = open('#/locate');
+  press('开始使用');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  first.unmount();
+  open('#/locate');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  await screen.findByRole('group', { name: '数字键盘' });
+});
 
 it('shows only exact trailing-number matches in category order', async () => {
   setup().open('#/locate');

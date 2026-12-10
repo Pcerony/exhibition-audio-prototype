@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Delete, ExternalLink, Headphones, Languages } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, CircleHelp, Delete, ExternalLink, Headphones, Languages } from 'lucide-react';
 import { memoryLocationUrl } from '../../domain/location';
 import { mapPinRecommendation } from '../../domain/mapPinRecommendation';
 import { operatorLocale, useI18n } from '../../i18n/I18nProvider';
@@ -9,11 +9,14 @@ import { createLocalPublicPlacementRepository, createSupabasePublicPlacementRepo
 import { MemoryLocationMap } from '../visitor/MemoryLocationMap';
 import { VisitorAudioPlayer } from '../visitor/VisitorAudioPlayer';
 import { locateMessages, type LocateMessages } from './locateMessages';
+import { LocateGuide } from './LocateGuide';
 import { PlacementBoardViewer } from './PlacementBoardViewer';
 import { matchTagsByTrailingNumber, splitTagDisplay } from './tagNumberMatch';
 import './locate.css';
 
 const locateHref = (token: string) => `#/locate/${encodeURIComponent(token)}`;
+const guideKey = 'locate-guide-seen-v1';
+let guideSeenWithoutStorage = false;
 type PageProps = { repository: PublicPlacementRepository; token?: string };
 
 export default function ConfiguredLocatePage({ token, visitor, soundMap, localTags }: {
@@ -29,30 +32,70 @@ export function LocatePage({ repository, token }: PageProps) {
   const { locale, setLocale } = useI18n();
   const language = locale === 'en' ? 'en-US' : operatorLocale(locale);
   const m = locateMessages[language];
+  const [guideOpen, setGuideOpen] = useState(false);
+  const guideTrigger = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
+
+  useEffect(() => {
+    if (token || guideSeenWithoutStorage) return;
+    try {
+      if (!window.localStorage.getItem(guideKey)) setGuideOpen(true);
+    } catch {
+      guideSeenWithoutStorage = true;
+      setGuideOpen(true);
+    }
+  }, [token]);
+
+  useLayoutEffect(() => {
+    if (!guideOpen && returnFocus.current) {
+      returnFocus.current = false;
+      guideTrigger.current?.focus();
+    }
+  }, [guideOpen]);
+
+  function dismissGuide() {
+    try {
+      window.localStorage.setItem(guideKey, '1');
+    } catch {
+      guideSeenWithoutStorage = true;
+    }
+    returnFocus.current = true;
+    setGuideOpen(false);
+  }
+
   return <main className="locate-page" lang={language}>
-    <header className="locate-top">
-      {token ? <a href="#/locate"><ArrowLeft size={18} aria-hidden="true" />{m.back}</a> : <h1>{m.title}</h1>}
-      <label className="locate-language"><Languages size={18} aria-hidden="true" />
-        <select aria-label="Language / 言語" value={language} onChange={event => {
-          const value = event.target.value as keyof typeof locateMessages;
-          setLocale(value === 'en-US' ? 'en' : value);
-        }}>
-          <option value="ja-JP">日本語</option><option value="zh-CN">简体中文</option><option value="en-US">English</option>
-        </select>
-      </label>
-    </header>
-    {token ? <>
-      <nav className="locate-tools" aria-label={m.title}>
-        <a href={`#/t/${encodeURIComponent(token)}`}>{m.visitor}<ExternalLink size={16} aria-hidden="true" /></a>
-      </nav>
-      <TagDetail key={token} repository={repository} token={token} m={m} />
-    </> : <TagNumberPad repository={repository} m={m} />}
+    <div className="locate-content" inert={guideOpen} aria-hidden={guideOpen || undefined}>
+      <header className="locate-top">
+        {token ? <a href="#/locate"><ArrowLeft size={18} aria-hidden="true" />{m.back}</a> : <h1>{m.title}</h1>}
+        <div className="locate-top-actions">
+          <label className="locate-language"><Languages size={18} aria-hidden="true" />
+            <select aria-label="Language / 言語" value={language} onChange={event => {
+              const value = event.target.value as keyof typeof locateMessages;
+              setLocale(value === 'en-US' ? 'en' : value);
+            }}>
+              <option value="ja-JP">日本語</option><option value="zh-CN">简体中文</option><option value="en-US">English</option>
+            </select>
+          </label>
+          <button ref={guideTrigger} type="button" className="locate-help" aria-label={m.guideTitle}
+            aria-haspopup="dialog" title={m.guideTitle} onClick={() => setGuideOpen(true)}>
+            <CircleHelp size={20} aria-hidden="true" />
+          </button>
+        </div>
+      </header>
+      {token ? <>
+        <nav className="locate-tools" aria-label={m.title}>
+          <a href={`#/t/${encodeURIComponent(token)}`}>{m.visitor}<ExternalLink size={16} aria-hidden="true" /></a>
+        </nav>
+        <TagDetail key={token} repository={repository} token={token} m={m} />
+      </> : <TagNumberPad repository={repository} m={m} guideOpen={guideOpen} />}
+    </div>
+    {guideOpen && <LocateGuide m={m} onClose={dismissGuide} />}
   </main>;
 }
 
 const digitKeys = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
-function TagNumberPad({ repository, m }: Omit<PageProps, 'token'> & { m: LocateMessages }) {
+function TagNumberPad({ repository, m, guideOpen }: Omit<PageProps, 'token'> & { m: LocateMessages; guideOpen: boolean }) {
   const [items, setItems] = useState<SoundMapEntry[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -73,6 +116,7 @@ function TagNumberPad({ repository, m }: Omit<PageProps, 'token'> & { m: LocateM
   }, [repository, attempt]);
 
   useEffect(() => {
+    if (guideOpen) return;
     function onKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
       if (event.target instanceof HTMLElement && event.target.matches('select, input, textarea')) return;
@@ -84,7 +128,7 @@ function TagNumberPad({ repository, m }: Omit<PageProps, 'token'> & { m: LocateM
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [appendDigit, backspace]);
+  }, [appendDigit, backspace, guideOpen]);
 
   const matches = useMemo(() => matchTagsByTrailingNumber(items ?? [], digits).map(entry => ({
     entry, ...splitTagDisplay(entry.label),
@@ -95,7 +139,7 @@ function TagNumberPad({ repository, m }: Omit<PageProps, 'token'> & { m: LocateM
     <div className={`locate-display${digits ? '' : ' is-empty'}`} role="status" aria-label={m.numberInput}>
       {digits || '\u2014'}
     </div>
-    <section className="locate-candidates" aria-label={m.matches} tabIndex={matches.length > 4 ? 0 : undefined}>
+    <section className="locate-candidates" aria-label={m.matches}>
       {failed ? <LoadError m={m} retry={() => setAttempt(value => value + 1)} />
         : items === null ? <p className="locate-status" role="status">{m.loading}</p>
         : digits && (matches.length === 0 ? <p className="locate-status" role="status">{m.noResults}</p>
