@@ -9,13 +9,18 @@ const LANGUAGE_KEY = 'exhibition-audio-language-v2';
 const I18nContext = createContext<I18nContextValue | null>(null);
 
 function storedLocale(): Locale {
-  const saved = localStorage.getItem(LANGUAGE_KEY);
-  return visitorLocales.includes(saved as Locale) ? saved as Locale : 'ja-JP';
+  try {
+    const saved = localStorage.getItem(LANGUAGE_KEY);
+    if (visitorLocales.includes(saved as Locale)) return saved as Locale;
+  } catch { /* Language selection still works without storage. */ }
+  return 'ja-JP';
 }
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [locale, setLocale] = useState<Locale>(storedLocale);
-  useEffect(() => { localStorage.setItem(LANGUAGE_KEY, locale); }, [locale]);
+  useEffect(() => {
+    try { localStorage.setItem(LANGUAGE_KEY, locale); } catch { /* Optional preference. */ }
+  }, [locale]);
   const value = useMemo<I18nContextValue>(() => {
     const dictionary = { ...(locale === 'zh-CN' ? zhCN : jaJP), ...visitorMessages[locale] };
     return {

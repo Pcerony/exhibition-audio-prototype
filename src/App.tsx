@@ -17,8 +17,10 @@ const StaffQrEntry = lazy(() => import('./features/staff/StaffQrEntry'));
 const QrFallbackPage = lazy(() => import('./features/admin/QrFallbackPage').then(({ QrFallbackPage: page }) => ({ default: page })));
 import { createLocalSoundMapRepository, createSupabaseSoundMapRepository } from './storage/soundMapRepository';
 import { soundMapMessages } from './features/visitor/sound-map/soundMapMessages';
+import { isLocateModeActive } from './features/locate/locateMode';
 
 const SoundMapPage = lazy(() => import('./features/visitor/sound-map/SoundMapPage').then(({ SoundMapPage: page }) => ({ default: page })));
+const LocatePage = lazy(() => import('./features/locate/LocatePage'));
 
 const repository = createBrowserRepository();
 const cloudConfigured = hasSupabaseConfig();
@@ -40,17 +42,17 @@ function seedDemoTag() {
 }
 
 export function App() {
-  const [route, setRoute] = useState(() => ({ pathname: window.location.pathname, hash: window.location.hash }));
+  const [route, setRoute] = useState(readLocation);
   const [ready, setReady] = useState(false);
   const { locale, t } = useI18n();
+  const resolvedRoute = resolveAppRoute(route.pathname, route.hash, route.search);
+  const locating = resolvedRoute.type === 'locate'
+    || (resolvedRoute.type === 'tag' && shouldLocateTag(route.search, route.hash));
 
   useEffect(() => {
-    const updatePath = () => setRoute({ pathname: window.location.pathname, hash: window.location.hash });
+    const updatePath = () => setRoute(readLocation());
     window.addEventListener('popstate', updatePath);
     window.addEventListener('hashchange', updatePath);
-    (cloudConfigured || import.meta.env.PROD ? Promise.resolve() : seedDemoTag()).then(() => {
-      setReady(true);
-    });
     return () => {
       window.removeEventListener('popstate', updatePath);
       window.removeEventListener('hashchange', updatePath);
@@ -58,12 +60,24 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    document.documentElement.lang = ['admin', 'qr', 'staff', 'staffQr'].includes(resolveAppRoute(route.pathname, route.hash).type) ? operatorLocale(locale) : locale;
+    if (locating || cloudConfigured || import.meta.env.PROD) setReady(true);
+    else void seedDemoTag().then(() => setReady(true));
+  }, [locating]);
+
+  useEffect(() => {
+    document.documentElement.lang = locating
+      ? (locale === 'en' ? 'en-US' : operatorLocale(locale))
+      : ['admin', 'qr', 'staff', 'staffQr'].includes(resolvedRoute.type) ? operatorLocale(locale) : locale;
     document.title = t('app.title');
-  }, [locale, t, route.pathname, route.hash]);
+  }, [locale, t, locating, resolvedRoute.type]);
 
   if (!ready) return <main className="outdoor-loading" role="status"><span className="loading-ring" aria-hidden="true" /><p>{t('app.loading')}</p></main>;
-  const resolvedRoute = resolveAppRoute(route.pathname, route.hash);
+  if (locating && (resolvedRoute.type === 'locate' || resolvedRoute.type === 'tag')) {
+    if (!soundMapRepository) return <main className="visitor-shell"><p role="alert">{t('app.cloudMissing')}</p></main>;
+    return <Suspense fallback={<main className="outdoor-loading" role="status">{t('app.loading')}</main>}>
+      <LocatePage token={resolvedRoute.token} visitor={visitorRepository} localTags={cloudConfigured ? undefined : repository} soundMap={soundMapRepository} />
+    </Suspense>;
+  }
   if (resolvedRoute.type === 'androidLocation') return <Suspense fallback={null}><AndroidLocationMap key={route.hash} hash={route.hash} /></Suspense>;
   if (resolvedRoute.type === 'staffQr') {
     if (!cloudConfigured) return <main className="visitor-shell"><p className="visitor-intro">{t('app.cloudMissing')}</p></main>;
@@ -109,13 +123,27 @@ export function App() {
 }
 
 export function resolveTagToken(pathname: string, hash: string) {
-  const activePath = hash.startsWith('#/') ? hash.slice(1) : pathname;
+  const activePath = (hash.startsWith('#/') ? hash.slice(1) : pathname).split('?')[0];
   return activePath.match(/^\/t\/([^/]+)\/?$/)?.[1] ?? null;
 }
 
-export function resolveAppRoute(pathname: string, hash: string): { type: 'tag'; token: string } | { type: 'admin' | 'qr' | 'staff' | 'staffQr' | 'preview' | 'map' | 'androidLocation' } | { type: 'welcome' } | { type: 'privacy' | 'terms' } {
-  const activePath = hash.startsWith('#/') ? hash.slice(1) : pathname;
+function readLocation() {
+  const { pathname, hash, search } = window.location;
+  return { pathname, hash, search };
+}
+
+export function shouldLocateTag(search: string, hash: string) {
+  return isLocateModeActive() && ![search, hash.split('?')[1]].some(query => new URLSearchParams(query).getAll('view').includes('visitor'));
+}
+
+export function resolveAppRoute(pathname: string, hash: string, search = ''): { type: 'tag'; token: string } | { type: 'locate'; token?: string } | { type: 'admin' | 'qr' | 'staff' | 'staffQr' | 'preview' | 'map' | 'androidLocation' } | { type: 'welcome' } | { type: 'privacy' | 'terms' } {
+  const [activePath, query] = (hash.startsWith('#/') ? hash.slice(1) : pathname + search).split('?');
   if (hash.startsWith('#/android-location?')) return { type: 'androidLocation' };
+  const locate = activePath.match(/^\/locate(?:\/([^/]+))?\/?$/);
+  if (locate) {
+    const token = locate[1] ?? new URLSearchParams(query).get('token');
+    return token ? { type: 'locate', token } : { type: 'locate' };
+  }
   if (activePath === '/staff/qr' || activePath === '/staff/qr/') return { type: 'staffQr' };
   if(activePath==='/staff'||activePath==='/staff/')return {type:'staff'};
   if (activePath === '/map' || activePath === '/map/') return { type: 'map' };

@@ -1,0 +1,36 @@
+export const locateMessages = {
+  'ja-JP': {
+    title: 'タグの位置', enable: 'タッチ直行をオン', disable: 'タッチ直行をオフ', active: 'タッチ直行オン',
+    back: 'タグ一覧', visitor: '来場者ページ', qr: 'QRをスキャン', nfc: 'NFCを読み取る', reading: 'NFC読み取り中',
+    search: 'カード番号・タグURL', lookup: '検索', list: '録音済みのタグ', noResults: '該当するタグはありません',
+    loading: '読み込み中', missing: 'タグが見つかりません', error: '読み込めませんでした', retry: '再試行',
+    bound: '録音済み', unbound: '未録音', disabled: '無効', listen: '試聴', audioError: '再生できませんでした',
+    registered: '登録済み', recommended: '推奨位置', needs_review: '境界付近・要確認', outside_map: '地図範囲外',
+    unplaced: '位置未登録', zoom: 'パーツ拡大', overview: '全体図（73パーツ）', memory: '思い出の場所',
+    close: '閉じる', invalidQr: 'タグのQRコードではありません', cameraError: 'カメラを使用できません',
+    invalidNfc: 'タグのURLがありません', nfcError: 'NFCを読み取れませんでした',
+  },
+  'zh-CN': {
+    title: '展签位置', enable: '开启碰卡直达', disable: '关闭碰卡直达', active: '碰卡直达已开启',
+    back: '展签列表', visitor: '访客页查看', qr: 'QR 扫码', nfc: 'NFC 读卡', reading: '正在读卡',
+    search: '卡号或展签 URL', lookup: '查询', list: '已录音展签', noResults: '没有匹配的展签',
+    loading: '加载中', missing: '未找到展签', error: '加载失败', retry: '重试',
+    bound: '已录音', unbound: '未录音', disabled: '已停用', listen: '试听', audioError: '无法播放',
+    registered: '已登记', recommended: '推荐位置', needs_review: '边界附近·需核对', outside_map: '地图范围外',
+    unplaced: '未登记位置', zoom: '单板放大', overview: '73 块总览', memory: '回忆地点',
+    close: '关闭', invalidQr: '不是展签二维码', cameraError: '无法使用相机',
+    invalidNfc: '没有找到展签网址', nfcError: '无法读取 NFC',
+  },
+  'en-US': {
+    title: 'Tag locations', enable: 'Enable tap-to-locate', disable: 'Disable tap-to-locate', active: 'Tap-to-locate on',
+    back: 'Tag list', visitor: 'Visitor page', qr: 'Scan QR', nfc: 'Read NFC', reading: 'Reading NFC',
+    search: 'Card number or tag URL', lookup: 'Look up', list: 'Recorded tags', noResults: 'No matching tags',
+    loading: 'Loading', missing: 'Tag not found', error: 'Unable to load', retry: 'Retry',
+    bound: 'Recorded', unbound: 'Unrecorded', disabled: 'Disabled', listen: 'Listen', audioError: 'Unable to play audio',
+    registered: 'Registered', recommended: 'Recommended', needs_review: 'Near boundary · Check position', outside_map: 'Outside map',
+    unplaced: 'No registered position', zoom: 'Board close-up', overview: '73-board overview', memory: 'Memory location',
+    close: 'Close', invalidQr: 'Not a tag QR code', cameraError: 'Camera unavailable',
+    invalidNfc: 'No tag URL found', nfcError: 'Unable to read NFC',
+  },
+};
+export type LocateMessages = typeof locateMessages['ja-JP'];

@@ -1,0 +1,91 @@
+.locate-page {
+  box-sizing: border-box;
+  width: min(100%, 880px);
+  margin-inline: auto;
+  padding: 16px clamp(12px, 4%, 32px) 36px;
+  display: grid;
+  gap: 16px;
+  color: #222a28;
+  overflow-wrap: anywhere;
+}
+.locate-page h1, .locate-page h2, .locate-page p { margin: 0; }
+.locate-page h1 { font-size: 24px; line-height: 1.25; }
+.locate-page h2 { font-size: 16px; }
+.locate-top, .locate-tools, .locate-dialog header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.locate-top, .locate-dialog header { justify-content: space-between; }
+.locate-top { border-bottom: 1px solid #d3dbd7; padding-bottom: 8px; }
+.locate-page button, .locate-page a, .locate-dialog button, .locate-language, .locate-search input {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
+}
+.locate-page button, .locate-page a, .locate-dialog button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 6px 10px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid #b8c7c0;
+  border-radius: 5px;
+  text-decoration: none;
+}
+.locate-page button:hover, .locate-page a:hover, .locate-dialog button:hover { background: #e9f1ec; }
+.locate-page :focus-visible, .locate-dialog :focus-visible { outline: 3px solid #166a54; outline-offset: 2px; }
+.locate-page button.locate-primary { background: #245747; border-color: #245747; color: white; }
+.locate-page button[aria-pressed="true"] { background: #e0efe7; border-color: #78a18e; }
+.locate-page :where(button, a, label) svg, .locate-dialog button svg { flex-shrink: 0; }
+.locate-language { display: inline-flex; align-items: center; gap: 4px; }
+.locate-language select {
+  min-height: 44px;
+  font: inherit;
+  border: 1px solid #b8c7c0;
+  border-radius: 5px;
+  background: white;
+  color: inherit;
+}
+.locate-search { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 8px; }
+.locate-search input {
+  min-width: 0;
+  width: 100%;
+  border: 1px solid #9faea6;
+  border-radius: 5px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 16px;
+}
+.locate-list { list-style: none; padding: 0; margin: 8px 0 0; }
+.locate-list li { border-top: 1px solid #d3dbd7; }
+.locate-list a { width: 100%; justify-content: flex-start; border: 0; flex-wrap: wrap; }
+.locate-list strong { margin-right: auto; min-width: 0; }
+.locate-badge { display: inline-block; width: fit-content; padding: 4px 8px; border-radius: 4px; background: #e7eeeb; color: #263b33; font-size: 14px; }
+.locate-summary { display: grid; gap: 8px; }
+.locate-summary > p { color: #53645d; }
+.locate-audio { min-width: 0; max-width: 420px; }
+.locate-board { --point: #922932; --target: #f2c9ca; }
+.locate-board.recommended { --point: #9a5100; --target: #f9dfac; }
+.locate-board > .locate-badge { margin: 0 6px 6px 0; background: var(--target); }
+.locate-board-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.locate-board figure { margin: 0; min-width: 0; }
+.locate-board figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 6px 0; font-weight: 600; }
+.locate-board figcaption span:last-child { white-space: nowrap; }
+.locate-board svg { display: block; width: 100%; height: auto; aspect-ratio: 1500 / 1320; background: #f2f5f4; border: 1px solid #d3dbd7; }
+.locate-board path { fill: #e0e8e4; stroke: #8fa39a; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.locate-board path.locate-target { fill: var(--target); stroke: var(--point); stroke-width: 2; }
+.locate-board text { fill: #263b33; }
+.locate-point { fill: var(--point); stroke: white; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.locate-board .locate-coordinate { margin-top: 4px; font-variant-numeric: tabular-nums; }
+.locate-page .memory-location-map-frame { margin: 8px 0; }
+.locate-dialog { width: min(calc(100% - 24px), 460px); max-height: 90vh; padding: 12px; border: 1px solid #b8c7c0; border-radius: 8px; color: #222a28; background: white; }
+.locate-dialog::backdrop { background: rgb(20 32 28 / 70%); }
+.locate-dialog h2 { font-size: 18px; margin: 0; }
+.locate-dialog video:not([hidden]) { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #222a28; margin-top: 8px; }
+@media (max-width: 570px) { .locate-board-grid { grid-template-columns: minmax(0, 1fr); } }
