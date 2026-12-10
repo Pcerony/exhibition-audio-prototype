@@ -1,24 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { resolveAppRoute, resolveTagToken, shouldLocateTag } from './App';
-import { enableLocateMode, disableLocateMode } from './features/locate/locateMode';
+import { resolveAppRoute, resolveTagToken } from './App';
 
-it('routes direct lookups and honors the visitor override on an NFC URL', () => {
+it('routes direct lookups and keeps tag URLs on the visitor route', () => {
   const token = 'a'.repeat(48);
   expect(resolveAppRoute('/', '#/locate')).toEqual({ type: 'locate' });
   for (const hash of [`#/locate/${token}/`, `#/locate?token=${token}`]) {
     expect(resolveAppRoute('/', hash)).toEqual({ type: 'locate', token });
   }
-  const hash = `#/t/${token}`;
-  enableLocateMode();
-  try {
-    expect(resolveAppRoute('/', hash)).toEqual({ type: 'tag', token });
-    expect(shouldLocateTag('', hash)).toBe(true);
-    expect(shouldLocateTag('?view=visitor', hash)).toBe(false);
-    expect(shouldLocateTag('', hash + '?view=visitor')).toBe(false);
-  } finally {
-    disableLocateMode();
-    sessionStorage.clear();
-  }
+  expect(resolveAppRoute('/', `#/t/${token}`)).toEqual({ type: 'tag', token });
 });
 
 describe('visitor URL routing', () => {

@@ -17,7 +17,6 @@ const StaffQrEntry = lazy(() => import('./features/staff/StaffQrEntry'));
 const QrFallbackPage = lazy(() => import('./features/admin/QrFallbackPage').then(({ QrFallbackPage: page }) => ({ default: page })));
 import { createLocalSoundMapRepository, createSupabaseSoundMapRepository } from './storage/soundMapRepository';
 import { soundMapMessages } from './features/visitor/sound-map/soundMapMessages';
-import { isLocateModeActive } from './features/locate/locateMode';
 
 const SoundMapPage = lazy(() => import('./features/visitor/sound-map/SoundMapPage').then(({ SoundMapPage: page }) => ({ default: page })));
 const LocatePage = lazy(() => import('./features/locate/LocatePage'));
@@ -46,8 +45,7 @@ export function App() {
   const [ready, setReady] = useState(false);
   const { locale, t } = useI18n();
   const resolvedRoute = resolveAppRoute(route.pathname, route.hash, route.search);
-  const locating = resolvedRoute.type === 'locate'
-    || (resolvedRoute.type === 'tag' && shouldLocateTag(route.search, route.hash));
+  const locating = resolvedRoute.type === 'locate';
 
   useEffect(() => {
     const updatePath = () => setRoute(readLocation());
@@ -72,7 +70,7 @@ export function App() {
   }, [locale, t, locating, resolvedRoute.type]);
 
   if (!ready) return <main className="outdoor-loading" role="status"><span className="loading-ring" aria-hidden="true" /><p>{t('app.loading')}</p></main>;
-  if (locating && (resolvedRoute.type === 'locate' || resolvedRoute.type === 'tag')) {
+  if (resolvedRoute.type === 'locate') {
     if (!soundMapRepository) return <main className="visitor-shell"><p role="alert">{t('app.cloudMissing')}</p></main>;
     return <Suspense fallback={<main className="outdoor-loading" role="status">{t('app.loading')}</main>}>
       <LocatePage token={resolvedRoute.token} visitor={visitorRepository} localTags={cloudConfigured ? undefined : repository} soundMap={soundMapRepository} />
@@ -130,10 +128,6 @@ export function resolveTagToken(pathname: string, hash: string) {
 function readLocation() {
   const { pathname, hash, search } = window.location;
   return { pathname, hash, search };
-}
-
-export function shouldLocateTag(search: string, hash: string) {
-  return isLocateModeActive() && ![search, hash.split('?')[1]].some(query => new URLSearchParams(query).getAll('view').includes('visitor'));
 }
 
 export function resolveAppRoute(pathname: string, hash: string, search = ''): { type: 'tag'; token: string } | { type: 'locate'; token?: string } | { type: 'admin' | 'qr' | 'staff' | 'staffQr' | 'preview' | 'map' | 'androidLocation' } | { type: 'welcome' } | { type: 'privacy' | 'terms' } {

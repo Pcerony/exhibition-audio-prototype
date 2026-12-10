@@ -1,20 +1,18 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ExternalLink, Headphones, Languages, Nfc, QrCode, Search } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ArrowLeft, Delete, ExternalLink, Headphones, Languages } from 'lucide-react';
 import { memoryLocationUrl } from '../../domain/location';
 import { mapPinRecommendation } from '../../domain/mapPinRecommendation';
-import { extractTagToken } from '../../domain/tagPlacement';
 import { operatorLocale, useI18n } from '../../i18n/I18nProvider';
 import type { TagRepository, VisitorRepository } from '../../storage/repository';
 import type { SoundMapEntry, SoundMapRepository } from '../../storage/soundMapRepository';
 import { createLocalPublicPlacementRepository, createSupabasePublicPlacementRepository, type PublicPlacementRepository, type PublicTagLookup } from '../../storage/publicPlacementRepository';
 import { MemoryLocationMap } from '../visitor/MemoryLocationMap';
 import { VisitorAudioPlayer } from '../visitor/VisitorAudioPlayer';
-import { disableLocateMode, enableLocateMode, isLocateModeActive, wasLocateModeDismissed, LOCATE_MODE_KEY } from './locateMode';
 import { locateMessages, type LocateMessages } from './locateMessages';
 import { PlacementBoardViewer } from './PlacementBoardViewer';
+import { matchTagsByTrailingNumber, splitTagDisplay } from './tagNumberMatch';
 import './locate.css';
 
-const QrScannerModal = lazy(() => import('./QrScannerModal'));
 const locateHref = (token: string) => `#/locate/${encodeURIComponent(token)}`;
 type PageProps = { repository: PublicPlacementRepository; token?: string };
 
@@ -31,22 +29,6 @@ export function LocatePage({ repository, token }: PageProps) {
   const { locale, setLocale } = useI18n();
   const language = locale === 'en' ? 'en-US' : operatorLocale(locale);
   const m = locateMessages[language];
-  const [direct, setDirect] = useState(() => isLocateModeActive());
-  useEffect(() => {
-    if (!token && !wasLocateModeDismissed() && !isLocateModeActive()) enableLocateMode();
-    const refresh = () => setDirect(isLocateModeActive());
-    const onStorage = (event: StorageEvent) => { if (event.key === LOCATE_MODE_KEY || event.key === null) refresh(); };
-    refresh();
-    window.addEventListener('storage', onStorage);
-    window.addEventListener('focus', refresh);
-    document.addEventListener('visibilitychange', refresh);
-    return () => {
-      window.removeEventListener('storage', onStorage);
-      window.removeEventListener('focus', refresh);
-      document.removeEventListener('visibilitychange', refresh);
-    };
-  }, [token]);
-
   return <main className="locate-page" lang={language}>
     <header className="locate-top">
       {token ? <a href="#/locate"><ArrowLeft size={18} aria-hidden="true" />{m.back}</a> : <h1>{m.title}</h1>}
@@ -59,104 +41,83 @@ export function LocatePage({ repository, token }: PageProps) {
         </select>
       </label>
     </header>
-    <nav className="locate-tools" aria-label={m.title}>
-      <button type="button" aria-label={direct ? m.disable : m.enable} aria-pressed={direct} title={direct ? m.disable : m.enable} onClick={() => {
-        if (isLocateModeActive()) disableLocateMode(); else enableLocateMode();
-        setDirect(isLocateModeActive());
-      }}><Nfc size={18} aria-hidden="true" />{direct ? m.active : m.enable}</button>
-      {token && <a href={`#/t/${encodeURIComponent(token)}?view=visitor`}>{m.visitor}<ExternalLink size={16} aria-hidden="true" /></a>}
-    </nav>
-    {token ? <TagDetail key={token} repository={repository} token={token} m={m} />
-      : <TagList repository={repository} m={m} />}
+    {token ? <>
+      <nav className="locate-tools" aria-label={m.title}>
+        <a href={`#/t/${encodeURIComponent(token)}`}>{m.visitor}<ExternalLink size={16} aria-hidden="true" /></a>
+      </nav>
+      <TagDetail key={token} repository={repository} token={token} m={m} />
+    </> : <TagNumberPad repository={repository} m={m} />}
   </main>;
 }
 
-type NfcEvent = Event & { message: { records: { recordType: string; data?: DataView }[] } };
-type NfcReader = EventTarget & { scan(options: { signal: AbortSignal }): Promise<void> };
+const digitKeys = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
-function TagList({ repository, m }: Omit<PageProps, 'token'> & { m: LocateMessages }) {
+function TagNumberPad({ repository, m }: Omit<PageProps, 'token'> & { m: LocateMessages }) {
   const [items, setItems] = useState<SoundMapEntry[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [query, setQuery] = useState('');
-  const [scanner, setScanner] = useState(false);
-  const [nfcStatus, setNfcStatus] = useState<'reading' | 'invalidNfc' | 'nfcError' | null>(null);
-  const nfc = useRef<AbortController | null>(null);
-  const NDEFReader = (window as Window & { NDEFReader?: new () => NfcReader }).NDEFReader;
-  const go = useCallback((token: string) => { setScanner(false); window.location.hash = locateHref(token); }, []);
+  const [digits, setDigits] = useState('');
+  const appendDigit = useCallback((digit: string) => {
+    setDigits(previous => previous.length < 4 ? previous + digit : previous);
+  }, []);
+  const backspace = useCallback(() => setDigits(previous => previous.slice(0, -1)), []);
+
   useEffect(() => {
     const controller = new AbortController();
+    setItems(null);
     setFailed(false);
     repository.listPublicTags(controller.signal).then(result => {
       if (!controller.signal.aborted) setItems(result);
     }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
     return () => controller.abort();
   }, [repository, attempt]);
-  useEffect(() => () => nfc.current?.abort(), []);
-  const entries = useMemo(() => items?.map(entry => ({
-    entry, hint: entry.location?.source === 'pin' ? mapPinRecommendation(entry.location) : null,
-  })), [items]);
-  const filtered = entries?.filter(({ entry }) => entry.label.toLowerCase().includes(query.trim().toLowerCase()));
 
-  async function readNfc() {
-    if (!NDEFReader) return;
-    nfc.current?.abort();
-    const controller = new AbortController();
-    nfc.current = controller;
-    try {
-      const reader = new NDEFReader();
-      reader.addEventListener('reading', event => {
-        if (controller.signal.aborted) return;
-        for (const record of (event as NfcEvent).message.records) {
-          if ((record.recordType === 'url' || record.recordType === 'absolute-url') && record.data) {
-            const token = extractTagToken(new TextDecoder().decode(record.data));
-            if (token) { controller.abort(); go(token); return; }
-          }
-        }
-        setNfcStatus('invalidNfc');
-      });
-      reader.addEventListener('readingerror', () => {
-        if (!controller.signal.aborted) setNfcStatus('nfcError');
-      });
-      setNfcStatus('reading');
-      await reader.scan({ signal: controller.signal });
-    } catch {
-      if (!controller.signal.aborted) setNfcStatus('nfcError');
-    }
-  }
-
-  return <>
-    <div className="locate-tools">
-      <button type="button" className="locate-primary" onClick={() => { nfc.current?.abort(); setNfcStatus(null); setScanner(true); }}><QrCode size={20} aria-hidden="true" />{m.qr}</button>
-      {NDEFReader && window.isSecureContext && <button type="button" onClick={() => void readNfc()}><Nfc size={20} aria-hidden="true" />{m.nfc}</button>}
-    </div>
-    {nfcStatus && <p role="status">{m[nfcStatus]}</p>}
-    <form className="locate-search" role="search" onSubmit={event => {
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (event.target instanceof HTMLElement && event.target.matches('select, input, textarea')) return;
+      if (/^[0-9]$/.test(event.key)) appendDigit(event.key);
+      else if (event.key === 'Backspace') backspace();
+      else if (event.key === 'Escape') setDigits('');
+      else return;
       event.preventDefault();
-      const token = extractTagToken(query);
-      if (token) go(token);
-      else if (filtered?.length === 1) go(filtered[0].entry.token);
-    }}>
-      <input type="search" aria-label={m.search} placeholder={m.search} value={query} onChange={event => setQuery(event.target.value)} autoCapitalize="none" autoComplete="off" spellCheck={false} />
-      <button type="submit" aria-label={m.lookup} title={m.lookup}><Search size={20} aria-hidden="true" /></button>
-    </form>
-    <section aria-label={m.list}>
-      <h2>{m.list}</h2>
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [appendDigit, backspace]);
+
+  const matches = useMemo(() => matchTagsByTrailingNumber(items ?? [], digits).map(entry => ({
+    entry, ...splitTagDisplay(entry.label),
+    hint: entry.location?.source === 'pin' ? mapPinRecommendation(entry.location) : null,
+  })), [items, digits]);
+
+  return <div className="locate-pad-shell">
+    <div className={`locate-display${digits ? '' : ' is-empty'}`} role="status" aria-label={m.numberInput}>
+      {digits || '\u2014'}
+    </div>
+    <section className="locate-candidates" aria-label={m.matches} tabIndex={matches.length > 4 ? 0 : undefined}>
       {failed ? <LoadError m={m} retry={() => setAttempt(value => value + 1)} />
-        : !filtered ? <p role="status">{m.loading}</p>
-        : !filtered.length ? <p role="status">{m.noResults}</p>
-        : <ul className="locate-list">{filtered.map(({ entry, hint }) => <li key={entry.id}>
-          <a href={locateHref(entry.token)}>
-            <strong>{entry.label}</strong>
-            {entry.categoryCode && <span className="locate-badge">{entry.categoryCode}</span>}
-            {hint && <span className="locate-badge">{hint.state === 'assigned' ? hint.pieceCode : m[hint.state]}</span>}
+        : items === null ? <p className="locate-status" role="status">{m.loading}</p>
+        : digits && (matches.length === 0 ? <p className="locate-status" role="status">{m.noResults}</p>
+        : <ul className="locate-candidate-grid">{matches.map(({ entry, primary, datePrefix, hint }) => <li key={entry.id}>
+          <a className="locate-candidate" href={locateHref(entry.token)}>
+            <strong className="locate-candidate-code">{primary}</strong>
+            {(datePrefix || hint) && <span className="locate-candidate-meta">
+              {datePrefix && <span className="locate-candidate-date">{datePrefix}</span>}
+              {hint && <span className="locate-badge">{hint.state === 'assigned' ? hint.pieceCode : m[hint.state]}</span>}
+            </span>}
           </a>
-        </li>)}</ul>}
+        </li>)}</ul>)}
     </section>
-    {scanner && <Suspense fallback={<button type="button" onClick={() => setScanner(false)}>{m.close}</button>}>
-      <QrScannerModal m={m} onToken={go} onClose={() => setScanner(false)} />
-    </Suspense>}
-  </>;
+    <div className="locate-keypad" role="group" aria-label={m.keypad}>
+      {digitKeys.map(digit => <button key={digit} type="button" className="locate-key" onClick={() => appendDigit(digit)}>{digit}</button>)}
+      <button type="button" className="locate-key locate-key-action" aria-label={m.clear} disabled={!digits} onClick={() => setDigits('')}>C</button>
+      <button type="button" className="locate-key" onClick={() => appendDigit('0')}>0</button>
+      <button type="button" className="locate-key locate-key-action" aria-label={m.backspace} disabled={!digits} onClick={backspace}>
+        <Delete size={24} aria-hidden="true" />
+      </button>
+    </div>
+  </div>;
 }
 
 function LoadError({ m, retry }: { m: LocateMessages; retry: () => void }) {

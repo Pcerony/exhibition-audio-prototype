@@ -1,11 +1,10 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { MAP_PIECE_VERSION } from '../../domain/mapPieceVersion';
 import { I18nProvider } from '../../i18n/I18nProvider';
 import type { PublicPlacementRepository, PublicTagLookup } from '../../storage/publicPlacementRepository';
 import type { SoundMapEntry } from '../../storage/soundMapRepository';
 import { LocatePage } from './LocatePage';
-import { enableLocateMode, isLocateModeActive, LOCATE_MODE_KEY } from './locateMode';
 
 const token = 'a'.repeat(48);
 const detailHash = `#/locate/${token}`;
@@ -27,7 +26,10 @@ function setup(result: PublicTagLookup | null = lookup) {
   const repository = {
     locateByToken: vi.fn<PublicPlacementRepository['locateByToken']>().mockResolvedValue(result),
     listPublicTags: vi.fn<PublicPlacementRepository['listPublicTags']>().mockResolvedValue([
-      firstCard, { ...firstCard, id: 'tag-2', token: 'b'.repeat(48), label: 'CARD-02' },
+      ...['D004', 'A014', 'C004', 'A040', 'B004', 'A004'].map(code => ({
+        ...firstCard, id: code, token: code === 'A004' ? token : code[0].toLowerCase().repeat(48),
+        label: `261017-${code}`,
+      })),
     ]),
     getPlaybackUrl: vi.fn<PublicPlacementRepository['getPlaybackUrl']>().mockResolvedValue('https://audio.example/signed'),
   };
@@ -48,7 +50,6 @@ function expectReadOnly() {
 }
 
 beforeEach(() => {
-  enableLocateMode(0); // Clear in-memory dismissal without leaving an active expiry.
   localStorage.clear();
   sessionStorage.clear();
   localStorage.setItem('exhibition-audio-language-v2', 'zh-CN');
@@ -62,21 +63,64 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it('lists recorded cards, filters by number, and opens a pasted exhibit URL', async () => {
+function press(key: string) {
+  fireEvent.click(screen.getByRole('button', { name: key }));
+}
+
+it('shows only exact trailing-number matches in category order', async () => {
   setup().open('#/locate');
-  expect(await screen.findByRole('link', { name: 'CARD-01' })).toHaveAttribute('href', detailHash);
-  expect(screen.getByRole('link', { name: 'CARD-02' })).toBeInTheDocument();
+  const candidates = screen.getByRole('region', { name: '匹配展签' });
+  expect(within(candidates).queryAllByRole('link')).toHaveLength(0);
+  press('4');
+  await within(candidates).findByRole('link', { name: 'A004 261017' });
+  const links = within(candidates).getAllByRole('link');
+  expect(links.map(link => link.querySelector('strong')?.textContent)).toEqual(['A004', 'B004', 'C004', 'D004']);
+  expect(links.map(link => link.getAttribute('href'))).toEqual(
+    ['a', 'b', 'c', 'd'].map(letter => `#/locate/${letter.repeat(48)}`),
+  );
+  expect(screen.queryByRole('button', { name: /NFC|QR|碰卡/i })).not.toBeInTheDocument();
   expectReadOnly();
+});
 
-  const search = screen.getByRole('searchbox', { name: '卡号或展签 URL' });
-  fireEvent.change(search, { target: { value: 'card-02' } });
-  expect(screen.queryByRole('link', { name: 'CARD-01' })).not.toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'CARD-02' })).toBeInTheDocument();
+it('accepts leading zeroes, limits input to four digits, and supports pointer and keyboard editing', async () => {
+  setup().open('#/locate');
+  const display = screen.getByRole('status', { name: '展签尾号' });
+  expect(screen.getByRole('button', { name: '清空' })).toBeDisabled();
+  press('0');
+  fireEvent.keyDown(window, { key: '0' });
+  press('4');
+  expect(display).toHaveTextContent('004');
+  await screen.findByRole('link', { name: 'A004 261017' });
+  fireEvent.keyDown(window, { key: '1' });
+  press('9');
+  expect(display).toHaveTextContent('0041');
+  expect(screen.getByRole('button', { name: '9' })).toBeEnabled();
+  press('退格');
+  expect(display).toHaveTextContent('004');
+  fireEvent.keyDown(window, { key: 'Backspace' });
+  expect(display).toHaveTextContent('00');
+  press('清空');
+  expect(display).toHaveTextContent('—');
+  fireEvent.keyDown(screen.getByRole('combobox'), { key: '3' });
+  fireEvent.keyDown(window, { key: '3', ctrlKey: true });
+  expect(display).toHaveTextContent('—');
+  fireEvent.keyDown(window, { key: '9' });
+  press('9');
+  expect(await screen.findByText('没有匹配的展签')).toBeInTheDocument();
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(display).toHaveTextContent('—');
+  expect(screen.queryByText('没有匹配的展签')).not.toBeInTheDocument();
+});
 
-  fireEvent.change(search, { target: { value: `https://voice.heisei.space/#/t/${token}` } });
-  expect(screen.queryByRole('link', { name: /CARD-/ })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: '查询' }));
-  expect(window.location.hash).toBe(detailHash);
+it('retries loading public tags after an error', async () => {
+  const { open, repository } = setup();
+  repository.listPublicTags.mockRejectedValueOnce(new Error('Offline'));
+  open('#/locate');
+  expect(await screen.findByRole('alert')).toHaveTextContent('加载失败');
+  press('重试');
+  press('4');
+  expect(await screen.findByRole('link', { name: 'A004 261017' })).toBeInTheDocument();
+  expect(repository.listPublicTags).toHaveBeenCalledTimes(2);
 });
 
 it('prefers the registered position and renders the zoomed board and all 73 boards', async () => {
@@ -85,6 +129,7 @@ it('prefers the registered position and renders the zoomed board and all 73 boar
   expect(await screen.findByRole('heading', { name: '已登记 · B4' })).toBeInTheDocument();
   expect(screen.queryByText(/推荐位置/)).not.toBeInTheDocument();
   expect(repository.locateByToken).toHaveBeenCalledExactlyOnceWith(token);
+  expect(screen.getByRole('link', { name: '访客页查看' })).toHaveAttribute('href', `#/t/${token}`);
   const zoom = screen.getByRole('img', { name: '单板放大 · B4' });
   expect(zoom.tagName).toBe('svg');
   expect(zoom.querySelector('path[data-board="B4"].locate-target')).toBeInTheDocument();
@@ -140,41 +185,5 @@ it('loads and plays a bound recording on demand', async () => {
   fireEvent.click(playback);
   expect(await screen.findByRole('button', { name: '暂停播放' })).toHaveAttribute('aria-pressed', 'true');
   expect(play).toHaveBeenCalledOnce();
-  expectReadOnly();
-});
-
-it('keeps tap-to-locate active when storage writes are blocked', async () => {
-  const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
-    throw new DOMException('Storage is restricted', 'QuotaExceededError');
-  });
-
-  setup().open('#/locate');
-  await screen.findByRole('link', { name: 'CARD-01' });
-  expect(setItem).toHaveBeenCalledWith(LOCATE_MODE_KEY, expect.any(String));
-  expect(isLocateModeActive()).toBe(true);
-  expect(screen.getByRole('button', { name: '关闭碰卡直达' })).toHaveAttribute('aria-pressed', 'true');
-});
-
-it('keeps tap-to-locate off for the session when returning to the list', async () => {
-  const { open } = setup();
-  const list = open('#/locate');
-  expect(await screen.findByRole('link', { name: 'CARD-01' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: '关闭碰卡直达' })).toHaveAttribute('aria-pressed', 'true');
-  list.unmount();
-
-  const detail = open(detailHash);
-  await screen.findByRole('heading', { name: 'CARD-01' });
-  fireEvent.click(screen.getByRole('button', { name: '关闭碰卡直达' }));
-  expect(screen.getByRole('button', { name: '开启碰卡直达' })).toHaveAttribute('aria-pressed', 'false');
-  fireEvent.click(screen.getByRole('link', { name: '展签列表' }));
-  await waitFor(() => expect(window.location.hash).toBe('#/locate'));
-  detail.unmount();
-
-  open(window.location.hash);
-  await screen.findByRole('link', { name: 'CARD-01' });
-  const enable = screen.getByRole('button', { name: '开启碰卡直达' });
-  expect(enable).toHaveAttribute('aria-pressed', 'false');
-  fireEvent.click(enable);
-  expect(screen.getByRole('button', { name: '关闭碰卡直达' })).toHaveAttribute('aria-pressed', 'true');
   expectReadOnly();
 });
