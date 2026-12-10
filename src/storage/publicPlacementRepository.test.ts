@@ -60,6 +60,33 @@ describe('public placement repository', () => {
     expect(visitor.getTag).not.toHaveBeenCalled();
   });
 
+  it('derives a B4 recommendation from an unsaved bound pin in the GET response', async () => {
+    const { fetch, visitor, repository } = setup();
+    fetch.mockResolvedValue(Response.json({ ...lookup, recommendation: null }));
+
+    await expect(repository.locateByToken(token)).resolves.toEqual({
+      ...lookup,
+      recommendation: { ...recommendation, x: expect.any(Number), y: expect.any(Number) },
+    });
+    expect(visitor.getTag).not.toHaveBeenCalled();
+  });
+
+  it('leaves an unsaved place recommendation null in the GET response', async () => {
+    const { fetch, repository } = setup();
+    const unsavedPlace = { ...lookup, memoryLocation: place, recommendation: null };
+    fetch.mockResolvedValue(Response.json(unsavedPlace));
+
+    await expect(repository.locateByToken(token)).resolves.toEqual(unsavedPlace);
+  });
+
+  it('preserves a saved recommendation instead of reprojecting the pin', async () => {
+    const { fetch, repository } = setup();
+    const saved = { ...lookup, recommendation: { ...placement, state: 'assigned', confirmedLocation: pin } };
+    fetch.mockResolvedValue(Response.json(saved));
+
+    await expect(repository.locateByToken(token)).resolves.toEqual(saved);
+  });
+
   it('does not fall back on an authoritative TAG_NOT_FOUND', async () => {
     const { fetch, visitor, repository } = setup();
     fetch.mockResolvedValue(Response.json({ code: 'TAG_NOT_FOUND' }, { status: 404 }));

@@ -6,7 +6,7 @@
 
 实体位置按 tag ID 独立保存，不从录音地点推算，不改变原 URL、录音、板块推算或写卡租约。仅运营 API 可写入，保存产生独立审计。公开查询仅通过下述最小投影，不开放表权限。
 
-`GET public-placement?token=<48位小写十六进制>` 无需登录或 JWT；客户端只发送公开 `apikey`。返回 `{tag,placement,memoryLocation,recommendation}`。`tag` 仅含 id、label、serialNumber、inventoryLabel、categoryCode、status、createdAt、recording（仅 id、durationSeconds、createdAt）。`placement` 为 `{mapVersion,pieceCode,x,y}`；`recommendation` 为 `{mapVersion,state,pieceCode,x,y,confirmedLocation}`；两者均可为 null，坐标为毫米。地点仅返回 pin 坐标或 place ID。无已存建议时仅对 pin 现场计算，不写回。停用时仅返回标签摘要，其他数据及 recording 均为 null。无效、未找到或已删除返回 404 `TAG_NOT_FOUND`；非 GET（CORS 预检除外）返回 405 `METHOD_NOT_ALLOWED`；服务异常返回 503 `SERVICE_UNAVAILABLE`。不返回 token、存储路径、转写、操作者或审计信息。播放仍经既有短期签名接口授权。
+`GET public-placement?token=<48位小写十六进制>` 无需登录或 JWT；客户端只发送公开 `apikey`。返回 `{tag,placement,memoryLocation,recommendation}`。`tag` 仅含 id、label、serialNumber、inventoryLabel、categoryCode、status、createdAt、recording（仅 id、durationSeconds、createdAt）。`placement` 为 `{mapVersion,pieceCode,x,y}`；`recommendation` 为 `{mapVersion,state,pieceCode,x,y,confirmedLocation}`；两者均可为 null，坐标为毫米。地点仅返回 pin 坐标或 place ID。接口直接返回 Postgres 中已保存的 placement 和 recommendation，Edge 函数不打包地图几何数据。对于已绑定且原始地点为 pin 的录音，若 recommendation 为 null，Web 客户端使用 `fukuoka-road-73-v13` 在本地进行只读投影，不写回。停用时仅返回标签摘要，其他数据及 recording 均为 null。无效、未找到或已删除返回 404 `TAG_NOT_FOUND`；非 GET（CORS 预检除外）返回 405 `METHOD_NOT_ALLOWED`；服务异常返回 503 `SERVICE_UNAVAILABLE`。不返回 token、存储路径、转写、操作者或审计信息。播放仍经既有短期签名接口授权。
 
 `memoryLocation` 是访客原始地点；`recommendation` 可空，为 `{mapVersion,state,pieceCode,x,y,confirmedLocation}`。只有有效板内点才返回模型坐标；`needs_review` 可无板号。
 

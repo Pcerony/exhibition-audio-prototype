@@ -21,7 +21,7 @@ test('cloud claim map imports resolve without the frontend package environment',
   assert.match(readFileSync('src/domain/mapPieceAssignment.ts', 'utf8'), /from '\.\/mapPieces\.ts'/);
   assert.match(readFileSync('src/domain/mapPieces.ts', 'utf8'), /from '\.\/mapPieceVersion\.ts'/);
 });
-test('public placement projection resolves in an independent Edge deployment', () => {
-  const config = JSON.parse(readFileSync('supabase/functions/public-placement/deno.json', 'utf8'));
-  assert.equal(config.imports.proj4, 'npm:proj4@2.22.0');
+test('public placement Edge handler does not import map projection or geometry', () => {
+  const source = readFileSync('supabase/functions/public-placement/handler.ts', 'utf8');
+  assert.doesNotMatch(source, /\bfrom\s+['"][^'"]*(?:mapPinRecommendation|mapPieceAssignment|map-piece-geometry)/);
 });

@@ -12,6 +12,16 @@ export interface PublicPlacementRepository {
   getPlaybackUrl(token: string): Promise<string>;
 }
 
+function withPinRecommendation(lookup: PublicTagLookup): PublicTagLookup {
+  if (lookup.tag.status === 'bound' && !lookup.recommendation && lookup.memoryLocation?.source === 'pin') {
+    return {
+      ...lookup,
+      recommendation: { mapVersion: MAP_PIECE_VERSION, ...mapPinRecommendation(lookup.memoryLocation), confirmedLocation: null },
+    };
+  }
+  return lookup;
+}
+
 function visitorAdapter(visitor: Pick<VisitorRepository, 'getTag' | 'getVisitorPlaybackUrl'>, soundMap: SoundMapRepository): PublicPlacementRepository {
   return {
     async locateByToken(token) {
@@ -50,7 +60,7 @@ export function createSupabasePublicPlacementRepository(visitor: VisitorReposito
         const endpoint = new URL(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/public-placement`);
         endpoint.searchParams.set('token', token);
         const response = await fetch(endpoint, { headers: { apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY }, cache: 'no-store' });
-        if (response.ok) return parsePublicTagLookup(await response.json());
+        if (response.ok) return withPinRecommendation(parsePublicTagLookup(await response.json()));
         if (response.status === 404 && (await response.json()).code === 'TAG_NOT_FOUND') return null;
       } catch {
         // Older deployments still expose the visitor lookup, but not saved placements.

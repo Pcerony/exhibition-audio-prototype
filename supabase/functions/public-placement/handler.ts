@@ -1,8 +1,6 @@
 import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { json, preflight } from '../_shared/http.ts';
 import { primaryAudio } from '../_shared/primaryAudio.ts';
-import { mapPinRecommendation } from '../../../src/domain/mapPinRecommendation.ts';
-import { MAP_PIECE_VERSION } from '../../../src/domain/mapPieceVersion.ts';
 import { parsePublicTagLookup } from '../../../src/domain/publicTagLookup.ts';
 
 export function createHandler(getClient: () => SupabaseClient) {
@@ -22,9 +20,6 @@ export function createHandler(getClient: () => SupabaseClient) {
       if (lookup.tag.status === 'bound') {
         const recording = lookup.tag.recording;
         if (recording) recording.durationSeconds = (await primaryAudio(client, recording.id, '')).duration ?? recording.durationSeconds;
-        if (!lookup.recommendation && lookup.memoryLocation?.source === 'pin') {
-          lookup.recommendation = { mapVersion: MAP_PIECE_VERSION, ...mapPinRecommendation(lookup.memoryLocation), confirmedLocation: null };
-        }
       }
       return json(lookup, 200);
     } catch {

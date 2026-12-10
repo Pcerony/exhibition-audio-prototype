@@ -60,12 +60,15 @@ Deno.test('disabled responses are fail-closed and do not resolve audio', async (
   assert.deepEqual(reads, []);
 });
 
-Deno.test('derives a recommendation only for pins when there is no saved recommendation', async () => {
-  const derived = await (await fixture({ recommendation: null }).handler(request())).json();
-  assert.equal(derived.recommendation.mapVersion, placement.mapVersion);
-  assert.equal(derived.recommendation.confirmedLocation, null);
-  const place = await (await fixture({ recommendation: null, memoryLocation: { source: 'place', placeId: 'fixture' } }).handler(request())).json();
-  assert.equal(place.recommendation, null);
+Deno.test('preserves memory locations without deriving unsaved recommendations', async () => {
+  for (const memoryLocation of [pin, { source: 'place', placeId: 'fixture' }]) {
+    const response = await fixture({ recommendation: null, memoryLocation }).handler(request());
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.recommendation, null);
+    assert.deepEqual(body.memoryLocation, memoryLocation);
+    assert.doesNotMatch(JSON.stringify(body), /token|object_path|transcript|draft/);
+  }
 });
 
 Deno.test('RPC and primary audio failures are unavailable; missing rows are not found', async () => {
