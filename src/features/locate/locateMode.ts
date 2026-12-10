@@ -12,7 +12,10 @@ export function wasLocateModeDismissed(): boolean {
 export function isLocateModeActive(now = Date.now()): boolean {
   if (wasLocateModeDismissed()) return false;
   let expiry = memoryExpiry;
-  try { expiry = Number(localStorage.getItem(LOCATE_MODE_KEY)); } catch { /* In-memory fallback. */ }
+  try {
+    const stored = localStorage.getItem(LOCATE_MODE_KEY);
+    if (stored !== null) expiry = Number(stored);
+  } catch { /* In-memory fallback. */ }
   return expiry > now && expiry <= now + TTL;
 }
 

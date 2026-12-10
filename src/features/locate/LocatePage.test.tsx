@@ -5,7 +5,7 @@ import { I18nProvider } from '../../i18n/I18nProvider';
 import type { PublicPlacementRepository, PublicTagLookup } from '../../storage/publicPlacementRepository';
 import type { SoundMapEntry } from '../../storage/soundMapRepository';
 import { LocatePage } from './LocatePage';
-import { enableLocateMode } from './locateMode';
+import { enableLocateMode, isLocateModeActive, LOCATE_MODE_KEY } from './locateMode';
 
 const token = 'a'.repeat(48);
 const detailHash = `#/locate/${token}`;
@@ -48,7 +48,7 @@ function expectReadOnly() {
 }
 
 beforeEach(() => {
-  enableLocateMode(); // Clear the module's in-memory dismissal from any previous test.
+  enableLocateMode(0); // Clear in-memory dismissal without leaving an active expiry.
   localStorage.clear();
   sessionStorage.clear();
   localStorage.setItem('exhibition-audio-language-v2', 'zh-CN');
@@ -141,6 +141,18 @@ it('loads and plays a bound recording on demand', async () => {
   expect(await screen.findByRole('button', { name: '暂停播放' })).toHaveAttribute('aria-pressed', 'true');
   expect(play).toHaveBeenCalledOnce();
   expectReadOnly();
+});
+
+it('keeps tap-to-locate active when storage writes are blocked', async () => {
+  const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('Storage is restricted', 'QuotaExceededError');
+  });
+
+  setup().open('#/locate');
+  await screen.findByRole('link', { name: 'CARD-01' });
+  expect(setItem).toHaveBeenCalledWith(LOCATE_MODE_KEY, expect.any(String));
+  expect(isLocateModeActive()).toBe(true);
+  expect(screen.getByRole('button', { name: '关闭碰卡直达' })).toHaveAttribute('aria-pressed', 'true');
 });
 
 it('keeps tap-to-locate off for the session when returning to the list', async () => {
