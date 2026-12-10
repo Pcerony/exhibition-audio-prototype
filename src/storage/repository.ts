@@ -28,7 +28,7 @@ interface MetadataStore {
 }
 
 const STORAGE_KEY = 'exhibition-audio-tags-v1';
-const SERIAL_KEY = 'exhibition-audio-serial-counters-v3';
+const SERIAL_KEY = 'exhibition-audio-global-serial-v1';
 
 function localMetadataStore(): MetadataStore {
   return {
@@ -100,9 +100,8 @@ function buildRepository(metadata: MetadataStore, audio: AudioStore): TagReposit
           tags[index] = claimTag(tags[index], recording);
           if (isMemoryCategoryCode(candidate.categoryCode)) {
             const batchDate = memoryBatchDate(recording.createdAt);
-            const key = `${batchDate}:${candidate.categoryCode}`;
-            const number = metadata.nextSerial(key);
-            const serialNumber = formatMemorySerial(batchDate, candidate.categoryCode, number);
+            const number = metadata.nextSerial('global');
+            const serialNumber = formatMemorySerial(number);
             tags[index] = { ...tags[index], categoryCode: candidate.categoryCode,
               categoryId: MEMORY_CATEGORIES.find(category => category.code === candidate.categoryCode)!.id,
               batchDate, batch: batchDate, serialNumber, label: serialNumber };

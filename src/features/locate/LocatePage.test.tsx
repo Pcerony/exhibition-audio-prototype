@@ -82,6 +82,19 @@ it('shows only exact trailing-number matches in category order', async () => {
   expectReadOnly();
 });
 
+const numericLabels = ['001', '004', '014', '040', '1000'];
+it.each(numericLabels)('shows a single card without a date prefix for serial %s', async label => {
+  const { open, repository } = setup();
+  repository.listPublicTags.mockResolvedValue(numericLabels.map(serial => ({
+    ...firstCard, id: serial, label: serial,
+  })));
+  open('#/locate');
+  for (const digit of String(Number(label))) press(digit);
+  const candidates = within(screen.getByRole('region', { name: '匹配展签' }));
+  expect(await candidates.findByRole('link', { name: label })).toBeVisible();
+  expect(candidates.getAllByRole('link')).toHaveLength(1);
+});
+
 it('accepts leading zeroes, limits input to four digits, and supports pointer and keyboard editing', async () => {
   setup().open('#/locate');
   const display = screen.getByRole('status', { name: '展签尾号' });

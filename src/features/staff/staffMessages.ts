@@ -96,7 +96,7 @@ const zh = {
     reset: '重置卡片',
     setEnabled: '更改启用状态',
     provision: '写卡',
-    move: '更改编号',
+    move: '变更分类',
     delete: '删除卡片',
   },
 };
@@ -199,7 +199,7 @@ const ja: StaffMessages = {
     reset: 'カードリセット',
     setEnabled: '有効状態変更',
     provision: '書き込み',
-    move: '番号変更',
+    move: '分類変更',
     delete: 'カード削除',
   },
 };
@@ -302,7 +302,7 @@ const en: StaffMessages = {
     reset: 'Reset card',
     setEnabled: 'Changed availability',
     provision: 'Wrote tag',
-    move: 'Changed label',
+    move: 'Category changed',
     delete: 'Deleted card',
   },
 };

@@ -1,5 +1,11 @@
 # 跨端 API 契约
 
+## 当前正式编号（2026-12-10）
+
+- 成功绑定录音时，服务端原子分配全局递增、不复用的纯数字 `serialNumber`，至少三位（`001`、`002`、…、`999`、`1000`）。分类 A/B/C/D 与东京录音日 `batchDate` 独立存储。
+- `move` 只更新分类 `topic_id`，不改变 `serialNumber`、`label`、`batchDate`、录音或 URL。`reset` 恢复原库存号（如 `U000001`），旧正式号在 `label_history` 中退役，不再分配。
+- `admin_list` 与 `qrCards` 的 `sort=number` 按正式号的数值升序排列，库存号排在正式号之后：`999`、`1000`、`U000001`。
+
 ## 实体展签定位
 
 仅 `admin-api` 的 operator/admin 可用。 `locateTag { token }` 用既有展签 token 精确查找，返回 `{tag, placement, memoryLocation, recommendation}`；不存在/已删除的标签返回 404。 `saveTagPlacement {tagId,mapVersion,pieceCode,x,y,expectedVersion}` 返回 `{placement}`。placement 为 `{mapVersion,pieceCode,x,y,version}` 或 null；坐标为 `fukuoka-road-73-v13` 模型毫米，y 向北，必须在所选板的轮廓内。首次 expectedVersion=0；并发修改返回 VERSION_CONFLICT，刷新后重试。
@@ -107,10 +113,10 @@
 
 - 固定分类A/B/C/D，固定UUID依次`00000000-0000-4000-8000-000000000001`至`...0004`，名称美食/旅行/相遇/其他回忆。`categories`只返回这四项，nextNumber兼容字段不用于预分配；createCategory/renameCategory拒绝CATEGORIES_FIXED。
 - `createCards`请求`{count,requestKey,protocolVersion:3}`，不传categoryId。全批幂等创建未分类空卡及稳定随机网址。内部库存号U000001全局不复用。
-- tag/job DTO保留旧字段并增加`inventoryLabel:string,categoryCode:'A'|'B'|'C'|'D'|null,batchDate:'YYYY-MM-DD'|null,serialNumber:string|null`，categoryId为固定分类UUID或null。label优先正式serialNumber，否则历史label/库存号。batch兼容为日期字符串或历史批次，不能再当分类名。历史录音保留旧编号与元数据，不强制分入四类。空卡categoryId/categoryCode/batchDate/serialNumber均null。
+- tag/job DTO保留旧字段并增加`inventoryLabel:string,categoryCode:'A'|'B'|'C'|'D'|null,batchDate:'YYYY-MM-DD'|null,serialNumber:string|null`，categoryId为固定分类UUID或null。label优先正式serialNumber，否则历史label/库存号。batch兼容为日期字符串或历史批次，不能再当分类名。存量正式号按当前规则重编号，旧正式号保存在编号历史中；不强制将未分类录音分入四类。空卡categoryId/categoryCode/batchDate/serialNumber均null。
 - `list`在已有查询上增加`batchDate?:'YYYY-MM-DD',uncategorized?:boolean`；categoryId仅四固定UUID。搜索包括正式号、库存号、旧编号历史；空类不得因inner join丢失。批次取成功录音时间的Asia/Tokyo日期，非开卡/写卡日期。
-- `public-upload-claim`新增必填`categoryCode:'A'|'B'|'C'|'D'`，无效/缺失为CATEGORY_REQUIRED或CATEGORY_INVALID，400。与location/录音绑定同事务分配日期和日内分类序号，只有claimed才分号。日内分类从001起，超过999自然扩展。重复请求/并发输家不多分配、不改赢家。公开public-tag返回上述编号/分类字段，不返回存储路径。
-- reset/bulk reset清空当前分类/批次/正式号、恢复库存标识，永久保留旧号供检索且不复用。move仅用于已录音卡纠正分类，targetCategoryId取四固定UUID，沿原batchDate分配目标类新号；空卡move返回CATEGORY_UNASSIGNED。旧录音未有batchDate则由原recording.createdAt的Tokyo日期确定。删除/重置/移动仍版本检查、分组确认与审计。
+- `public-upload-claim`新增必填`categoryCode:'A'|'B'|'C'|'D'`，无效/缺失为CATEGORY_REQUIRED或CATEGORY_INVALID，400。与location/录音绑定同事务记录东京录音日并分配全局正式号，只有claimed才分号。重复请求/并发输家不多分配、不改赢家。公开public-tag返回上述编号/分类字段，不返回存储路径。
+- reset/bulk reset清空当前分类/批次/正式号、恢复库存标识，永久保留旧号供检索且不复用。move仅用于已录音卡纠正分类，targetCategoryId取四固定UUID，仅更新分类topic_id，保持正式号、label与batchDate不变；空卡move返回CATEGORY_UNASSIGNED。旧录音未有batchDate则由原recording.createdAt的Tokyo日期确定。删除/重置/移动仍版本检查、分组确认与审计。
 - jobs/leaseJob/nextJob/provision均protocolVersion:3；旧协议HTTP426 CLIENT_UPGRADE_REQUIRED。jobs不按创建分类过滤；nextJob只需要deviceId，不带categoryId，从统一可写空卡池领取，幂等/租约/人工重写规则与V2一致。releaseJob仍按租约身份执行。
 - 前端`NewRecording.categoryCode`可选以兼容本地旧测试，但生产claim必须提供。`AdminRepository.createCards(count,requestKey)`改签名，createCategory/renameCategory保留兼容类型但UI不再提供入口；date filter和DTO新增为可选字段，读取null容错。公开网址/token/音频私有/原子一对一不变。
 
@@ -122,7 +128,7 @@
 - `createCards` 请求 `{categoryId,count,requestKey}` 返回 `{tags}`。服务器分配号，1–500；重试不重复创建。
 - `list` 增加 `categoryId,sort`（recorded_desc/recorded_asc/number）。tag增加categoryId/version，batch兼容分类名，recording.createdAt是用户提交时间。稳定排序、空录音最后。
 - `bulkPreview` 请求 `{tagIds,operation,targetCategoryId?}` 返回 `{groups:[{kind,cards:[{id,version,label}],recordingCount}]}`。kind为empty/recorded，operation为move/delete/reset。
-- `bulkApply` 请求 `{operation,cards,kind,targetCategoryId?,requestKey}`。服务器重验版本和分组；每组独立原子提交，重放幂等。删除与重置均失效旧上传，删除软标记并使URL失效。移动改编号而不改ID/token/URL/录音，旧编号永久预留。
+- `bulkApply` 请求 `{operation,cards,kind,targetCategoryId?,requestKey}`。服务器重验版本和分组；每组独立原子提交，重放幂等。删除与重置均失效旧上传，删除软标记并使URL失效。移动仅变更分类，保留正式号、录音日、ID/token/URL和录音。
 - `jobs` 增加categoryId与protocolVersion=2，job增加categoryId和recordingStatus。`leaseJob` 请求 `{jobId,deviceId,protocolVersion:2}`；`nextJob` 请求 `{categoryId,deviceId,protocolVersion:2}`；成功返回 `{job,leaseToken,expiresAt}`，无符合条件任务返回 `{job:null}`。expiresAt为UTC ISO时间。
 - `releaseJob` 请求 `{jobId,leaseToken}`；V2 `provision` 附protocolVersion和leaseToken，校验服务器租约、版本、URL与当前有效性。旧写卡协议升级保护不能仅靠客户端。
 

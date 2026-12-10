@@ -529,19 +529,19 @@ it('keeps reset and delete available for mixed recorded and empty selection', as
 });
 it('shows current serial, stable inventory, recording date and legacy labels separately', async () => {
   const r = repository();
-  vi.mocked(r.listTags).mockResolvedValue({ tags: [{ ...tag, label: '261017-A003', serialNumber: '261017-A003', inventoryLabel: 'U000001', batchDate: '2026-10-17', categoryCode: 'A', batch: '2026-10-17' }, { ...tag, id: 'old', label: 'OLD001', batch: '旧展示' }], total: 2 });
+  vi.mocked(r.listTags).mockResolvedValue({ tags: [{ ...tag, label: '003', serialNumber: '003', inventoryLabel: 'U000001', batchDate: '2026-10-17', categoryCode: 'A', batch: '2026-10-17' }, { ...tag, id: 'old', label: 'OLD001', batch: '旧展示' }], total: 2 });
   show(r);
-  expect(await screen.findByText('261017-A003')).toBeVisible();
+  expect(await screen.findByText('003')).toBeVisible();
   expect(screen.getByText('U000001')).toBeVisible();
   expect(screen.getByText('2026-10-17')).toBeVisible();
   expect(screen.getByText('旧バッチ: 旧展示')).toBeVisible();
 });
 it('keeps recording date and inventory visible in writing jobs', async () => {
   const r = repository();
-  vi.mocked(r.listJobs).mockResolvedValue([{ id: 'job', tagId: 't1', label: '261017-A003', batch: '2026-10-17', visitorUrl: 'https://example.test/#/t/opaque', version: 1, status: 'pending', errorCode: null, inventoryLabel: 'U000001', serialNumber: '261017-A003', batchDate: '2026-10-17', categoryCode: 'A' }]);
+  vi.mocked(r.listJobs).mockResolvedValue([{ id: 'job', tagId: 't1', label: '1000', batch: '2026-10-17', visitorUrl: 'https://example.test/#/t/opaque', version: 1, status: 'pending', errorCode: null, inventoryLabel: 'U000001', serialNumber: '1000', batchDate: '2026-10-17', categoryCode: 'A' }]);
   show(r);
   fireEvent.click(await screen.findByRole('button', { name: '書き込み作業' }));
-  const job = await screen.findByText(/261017-A003/, { selector: 'li' });
+  const job = await screen.findByText(/1000/, { selector: 'li' });
   expect(job).toHaveTextContent('U000001');
   expect(job).toHaveTextContent('2026-10-17');
 });

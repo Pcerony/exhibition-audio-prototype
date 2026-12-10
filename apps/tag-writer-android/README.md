@@ -42,7 +42,7 @@ Only public configuration belongs in these fields. Never use a privileged databa
 
 服务器须实现 `docs/API_CONTRACT.md` V3 及 `docs/superpowers/specs/2026-10-16-post-recording-classification.md`。jobs/leaseJob/nextJob/provision 使用 protocolVersion 3；nextJob 仅发送设备 ID，不发送分类。任务与完整 URL 由服务端产生；URL 必须精确匹配 `https://voice.heisei.space/#/t/<opaque-token>`。任务分页每页 500，卡片每页 50。APK 版本为 3.1.1 / versionCode 7。
 
-空卡显示稳定库存号 U000001；成功录音后显示正式号（例如 261017-A003）和录音日期批次，写卡日期不是录音批次。固定分类为 A 美食、B 旅行、C 相遇、D 其他回忆。历史录音的旧编号与未分类状态按服务端返回保留，不强制套用新分类。
+空卡显示稳定库存号 U000001；成功录音后显示全局纯数字正式号（例如 003）。录音日期批次（batchDate）与固定分类 A 美食、B 旅行、C 相遇、D 其他回忆均独立于正式号；写卡日期不是录音批次。客户端仍兼容服务端返回的旧格式编号及未分类状态。
 
 ## Operation
 

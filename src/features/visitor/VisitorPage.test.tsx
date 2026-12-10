@@ -152,7 +152,10 @@ describe('visitor page', () => {
     expect(await screen.findByRole('heading', { name: '小林留下的福冈回忆' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /开始录音/ })).not.toBeInTheDocument();
     expect(await screen.findByRole('button', { name: '播放录音' })).toBeInTheDocument();
-    expect(screen.getByTestId('visitor-tag-number').textContent).toMatch(/\d{6}-B001$/);
+    const tag = await repository.getTag('visitor-token');
+    expect(tag?.serialNumber).toMatch(/^\d{3,}$/);
+    expect(tag?.categoryCode).toBe('B');
+    expect(screen.getByTestId('visitor-tag-number')).toHaveTextContent(`展签 ${tag?.serialNumber}`);
   });
 
   it('shows an unavailable state for an unknown token', async () => {

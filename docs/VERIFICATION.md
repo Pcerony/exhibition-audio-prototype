@@ -1,5 +1,13 @@
 # 验证记录
 
+## 全局纯数字编号生产发布（2026-12-10）
+
+- 本地检查：Vitest 41个文件、325项测试通过；`npm run build`和`GITHUB_PAGES=true npm run build`通过；Deno后端三套测试分别通过67/17/7项，0失败；Android `:app:testDebugUnitTest`为`BUILD SUCCESSFUL`；嵌入式PG 17的`postgres_global_pure_serial`、`staff_portal`、`qr_attachment`、`qr_fallback`套件均`PASS`。
+- 生产只读预检：58张已绑定录音的展签，展签编号冲突0、历史编号冲突0、活动租约0。`public`和`supabase_migrations`的AES-256-GCM加密逻辑备份位于Git忽略的`output/private-backups/global-pure-serial-20261210T103509Z`，密钥存于macOS钥匙串。备份不包含`auth`和`storage`，本迁移未触及两者。隔离PG 17.9恢复演练行数一致：`tags` 102、`recordings` 58、`label_history` 168、`schema_migrations` 22。
+- 生产`ROLLBACK`预演`PASS`。远端将`public_placement_lookup`登记为`20261210085435`，本地为`202612100001`，故`supabase db push`不可用。执行`node scripts/release-global-pure-serial.mjs --apply`应用`202612100002_global_pure_serial_numbering`，结果为`PASS: migration applied and verified`。Edge Functions未变更、未重新部署。
+- 上线后只读核对：58张有效已录音展签按`recordings.created_at, tags.id`顺序重编号为`001`–`058`，58个唯一编号，旧`YYMMDD-`格式0条，缺`batch_date`或`topic_id`为0。`memory_serial_sequence.last_value`为58（下一号`059`）；`label_history`从168增至226，保留58个旧号；`qr_version_mismatch`为0。
+- 受保护行数不变：`recordings` 58、转写48、翻译1、`provisioning_jobs` 100、图钉推荐46、`tag_placements` 0、`qr_card_attachments` 0；`schema_migrations`增至23。
+
 ## 安卓二维码补卡 3.4.0（2026-10-18）
 
 - 后续一致性增量：新增180002仅扩展tag_dto的attachment字段；网页列表/CSV优先显示补卡状态，避免已补卡记录仍标“仅二维码”。新回归先失败再实现；前端211项、57Deno+3Node和PG并发、普通/Pages构建通过。新鲜加密备份与隔离恢复、180002单项dry-run、包含补卡任务/收据的事务rollback指纹核验通过；迁移已应用。APK未改变，不需再次升级。

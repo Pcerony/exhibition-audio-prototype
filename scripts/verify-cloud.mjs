@@ -144,7 +144,7 @@ try {
   const publicBody = await publicTag.json();
   assert.deepEqual(publicBody.recording.location, locations[winner], 'Winning location not preserved');
   assert.equal(publicBody.categoryCode, 'A');
-  assert.match(publicBody.serialNumber, /^\d{6}-A\d{3,}$/);
+  assert.match(publicBody.serialNumber, /^\d{3,}$/);
   const managed = await admin('list', { search: tags[0].inventoryLabel, categoryId });
   assert.deepEqual(managed.body.tags.find((tag) => tag.id === tags[0].id).recording.location, locations[winner], 'Admin location missing');
   const move = await admin('bulkPreview', { tagIds: [tags[0].id], operation: 'move', targetCategoryId: targetId });
@@ -153,7 +153,8 @@ try {
   assert.equal(moved.token, tags[0].token, 'Move changed public identity');
   assert.equal(moved.provisioning.visitorUrl, tags[0].provisioning.visitorUrl, 'Move changed written URL');
   assert.equal(moved.batchDate, publicBody.batchDate, 'Move changed recording date');
-  assert.match(moved.serialNumber, /^\d{6}-B\d{3,}$/);
+  assert.equal(moved.serialNumber, publicBody.serialNumber, 'Move changed the serial number');
+  assert.equal(moved.categoryCode, 'B');
   assert.equal((await claim(grants[winner])).status, 410, 'Claim token reused');
   const playback = await endpoint('public-playback-url', { token: tags[0].token });
   assert.equal(playback.status, 200, 'Independent visitor playback failed');

@@ -283,6 +283,18 @@ describe('staff website', () => {
       published.closest('.staff-record')?.querySelector('.staff-status'),
     ).toHaveClass('staff-sr-only');
   });
+  it.each(['001', '1000'])('renders, searches and opens review for numeric label %s', async label => {
+    localStorage.setItem(memoryKey, 'member-a');
+    const repo = repository();
+    vi.mocked(repo.list).mockResolvedValue({ cards: [{ ...card, label }], total: 1 });
+    show(repo);
+    const user = userEvent.setup();
+    expect(await screen.findByText(label)).toBeVisible();
+    await user.type(screen.getByRole('searchbox'), label);
+    await waitFor(() => expect(repo.list).toHaveBeenLastCalledWith(expect.objectContaining({ search: label })));
+    await user.click(screen.getByRole('button', { name: `审核 ${label}` }));
+    expect(await screen.findByLabelText('转写文字')).toHaveValue('Synthetic memory at the riverside.');
+  });
   it('searches visible transcript text and filters on the server', async () => {
     localStorage.setItem(memoryKey, 'member-a');
     const repo = repository();

@@ -35,7 +35,7 @@ export const operatorMessages = {
       "カードと録音を削除します。元の NFC URL は利用できなくなります。",
     resetWarning: "録音を削除し、同じ URL で再録音できるようにします。",
     moveWarning:
-      "番号を変更します。URL と録音は保持され、旧番号は再利用されません。",
+      "分類を変更します。番号、URL、録音は変わりません。",
     stale: "選択したカードが変更されています。最新の状態で再確認してください。",
     recheck: "再確認",
     retry: "再試行",
@@ -80,7 +80,7 @@ export const operatorMessages = {
     ack: "我已确认所选卡片及操作影响",
     deleteWarning: "删除卡片与录音，原 NFC 网址将失效。",
     resetWarning: "清除录音，保留原网址以便重新录制。",
-    moveWarning: "分配新编号，保留网址和录音，旧编号永久空置。",
+    moveWarning: "变更分类，保留编号、网址和录音。",
     stale: "卡片已发生变化，请按最新状态重新确认。",
     recheck: "重新预检",
     retry: "重试",

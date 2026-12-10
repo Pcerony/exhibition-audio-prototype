@@ -62,6 +62,17 @@ class ClassificationV3Test {
         assertNull(parseCard(JSONObject().put("id", "tag").put("label", "legacy").put("version", 1)).categoryId)
     }
 
+    @Test fun numericSerialsKeepLeadingZeroesAndExtendPast999() {
+        for (serial in listOf("001", "003", "1000")) {
+            val job = parseJob(jobJson().put("recordingStatus", "bound").put("serialNumber", serial))
+            val card = parseCard(JSONObject().put("id", "tag").put("label", "U000001").put("version", 2)
+                .put("status", "bound").put("inventoryLabel", "U000001").put("serialNumber", serial)
+                .put("recording", JSONObject().put("id", "recording")))
+            assertEquals(serial, job.displayLabel)
+            assertEquals(serial, card.displayLabel)
+        }
+    }
+
     @Test fun automaticModeDoesNotRequireCategory() {
         val flow = WriterFlow()
         flow.choose(true)

@@ -24,6 +24,14 @@ function entry(label: string, categoryCode: SoundMapEntry['categoryCode'] = null
   return { label, categoryCode, createdAt, id: label, token: label, durationSeconds: 12, location: null };
 }
 
+const numericLabels = ['001', '004', '014', '040', '1000'];
+it.each(numericLabels)('displays and matches only numeric serial %s', label => {
+  const entries = numericLabels.map(value => entry(value));
+  expect(extractTagTrailingNumber(label)).toBe(Number(label));
+  expect(splitTagDisplay(label)).toEqual({ primary: label, datePrefix: null });
+  expect(matchTagsByTrailingNumber(entries, String(Number(label)))).toEqual([entry(label)]);
+});
+
 it('matches exact positive suffixes and sorts by category, newest time, then label', () => {
   const other = entry('CARD-04');
   const d = entry('d004');

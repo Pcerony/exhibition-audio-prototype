@@ -17,6 +17,7 @@ export function memoryBatchDate(createdAt: string): string {
 }
 
 // Local preview only. Production numbering is allocated atomically by Postgres.
-export function formatMemorySerial(date: string, code: MemoryCategoryCode, sequence: number): string {
-  return `${date.replaceAll('-', '').slice(2)}-${code}${String(sequence).padStart(3, '0')}`;
+export function formatMemorySerial(sequence: number): string {
+  if (!Number.isSafeInteger(sequence) || sequence <= 0) throw new RangeError('INVALID_MEMORY_SEQUENCE');
+  return String(sequence).padStart(3, '0');
 }

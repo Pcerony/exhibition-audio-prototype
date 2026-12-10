@@ -7,7 +7,10 @@ describe('recording identity display', () => {
     expect(memoryBatchDate('2026-10-16T14:59:59Z')).toBe('2026-10-16');
   });
   it('does not truncate a sequence after 999', () => {
-    expect(formatMemorySerial('2026-10-17', 'A', 3)).toBe('261017-A003');
-    expect(formatMemorySerial('2026-10-17', 'D', 1000)).toBe('261017-D1000');
+    expect(formatMemorySerial(3)).toBe('003');
+    expect(formatMemorySerial(1000)).toBe('1000');
+  });
+  it.each([0, -1, 1.5, NaN, Infinity, Number.MAX_SAFE_INTEGER + 1])('rejects invalid sequence %s', sequence => {
+    expect(() => formatMemorySerial(sequence)).toThrow(RangeError);
   });
 });
